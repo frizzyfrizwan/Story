@@ -1,13 +1,17 @@
 # Folio
 
-**The PDF editor that gets out of your way.**
+**The PDF editor that does the work.**
 
-Folio is a native iOS 17+ app (SwiftUI + PDFKit + Vision + StoreKit 2) for people who need to *fix* a PDF, not study a toolbar. Open a document and you see the page and one small dock. Every tool appears only when you ask for it.
+Folio is a native iOS 17+ app (SwiftUI + PDFKit + Vision + Foundation Models + StoreKit 2) for people who need to *finish* a PDF, not study a toolbar. Open a document and Folio already knows what it wants from you; one tap fills it in, signs it and checks it before you send it. Everything runs on the device.
 
 ## What makes it different
 
 | | Folio | Typical PDF apps |
 |---|---|---|
+| **Fill it for me** | Finds every blank (real form fields, printed `Name: ____` lines, rules with the label underneath, and photos of paper forms through OCR), fills them from a private "Me" card, places signature and initials, and applies it all as one undoable step. Someone else's lines (landlord, witness) are left alone. | Fill only true AcroForm fields, one at a time |
+| **Document brief** | A card at the top of every document: what it is, its deadlines (Add to Calendar), where to sign, how many blanks to fill. Apple's on-device model writes a one-line summary on Apple Intelligence devices. | None |
+| **Ask Folio** | "Sign page 3 and black out my account number" becomes confirmed steps that Folio runs. | Hunt through menus |
+| **Share safely** | Checks for ID, card and account numbers and text hidden under edits before sharing; shares a flattened copy without author metadata. | Share whatever is in the file |
 | **Tap to retype** | Tap any line of text and type over it. Folio measures the line, picks a matching size and paints a clean patch. | Separate "text box" tool, manual sizing |
 | **Smart Redact** | Finds emails, phone numbers, links, addresses, card numbers and ID numbers (plus any word you add), then **rasterises the page** so hidden data is gone for good and **re-OCRs** it so the rest stays searchable. | Black boxes drawn on top; text still copyable |
 | **Signatures that travel** | Draw or type once. Drag, pinch, place. The signature is burned into the page so every viewer shows it. | Stamp annotations that other apps hide |
@@ -25,8 +29,10 @@ Folio is a native iOS 17+ app (SwiftUI + PDFKit + Vision + StoreKit 2) for peopl
 
 ### Free vs Pro
 
-Everything above is free. **Folio Pro** (yearly with a free trial, or lifetime) adds:
+Reading, marking up, signing, the document brief and Share safely's checks are free. **Folio Pro** (yearly with a free trial, or lifetime) adds:
 
+- Fill it for me
+- Ask Folio
 - Scan → searchable PDF (OCR on capture)
 - Recognize text on any image-only PDF
 - Smart Redact
@@ -88,13 +94,13 @@ Also create the app record once in App Store Connect (My Apps → + → iOS, bun
 
 ## Shipping checklist
 
-- Create the two in-app purchases in App Store Connect with the ids in `StoreService.ProductID` (`app.folio.pro.yearly` as an auto-renewing subscription with an introductory free trial, `app.folio.pro.lifetime` as a non-consumable).
+- See [APP_STORE.md](APP_STORE.md): the in-app purchases (`com.faisalrizwan.folio.pro.yearly`, `com.faisalrizwan.folio.pro.lifetime`), price and listing are uploaded by the App Store workflow; a few account steps stay manual.
 - Add an app icon to `Assets.xcassets/AppIcon.appiconset` (the catalog already declares the 1024 pt slots).
 - Review the privacy strings in `Info.plist` and fill in the App Privacy questionnaire as "data not collected".
 
 ## Demo mode and screenshots
 
-Launching with `-demo` seeds a two-page "Welcome to Folio" document and skips the welcome sheet; `-demo-open` also opens it in the editor. CI uses this to capture `screenshots/01-library.png` and `screenshots/02-editor.png` from the simulator on every run (download them from the workflow's artifacts). Handy for App Store captures too:
+Launching with `-demo` seeds a "Welcome to Folio" guide, a three-page rental application, a sample "Me" card and a typed signature, and skips the welcome sheet; in Debug builds it also unlocks Pro. `-demo-open` opens the rental application in the editor, and `-demo-open fill|ask|share|redact|mark|pages|find|sign` opens that screen too. `-demo-paywall` shows the paywall with the configured prices. The UI tests use these to capture every screen on iPhone and iPad, and CI commits them to `Folio/Screenshots`. For example:
 
 ```
 xcrun simctl launch booted com.faisalrizwan.folio -demo-open

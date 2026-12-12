@@ -1,0 +1,34 @@
+Folio is the PDF editor that does the work for you. Open a form and it already knows what the form wants. Tap once and it's filled in, signed and ready to send. Everything happens on your iPhone or iPad. No account, no servers, no uploads.
+
+FILL IT FOR ME
+Folio finds every blank on the page: real form fields, printed "Name: ____" lines, signature lines, and even a photo of a paper form. It fills in your name, email, phone, address and today's date from your details, adds your signature and initials, and shows you each one to check before anything is written. Lines meant for someone else, like the landlord's signature, are left alone.
+
+KNOWS WHAT IT WANTS FROM YOU
+Open a lease, an invoice or an application and Folio tells you what it is, what's due and when, where to sign, and how many blanks to fill. Add a deadline to your calendar in one tap. On iPhones with Apple Intelligence, Folio reads the document with Apple's on-device model and sums it up in a sentence.
+
+ASK FOLIO
+Just say what you want. "Sign page 3 and black out my account number." "Delete the last page." "Fill this in, then share it." Folio shows you the steps, then does them. You can undo every one.
+
+SHARE SAFELY
+Before a document leaves your phone, Folio checks it for Social Security, card and account numbers, phone numbers, emails and text still hidden under your edits. Black them out with one tap, then share a clean copy with your edits locked in and hidden details like the author removed.
+
+EDIT WITHOUT THE CLUTTER
+• Tap any line of text to retype it, or tap anywhere to add text
+• Pen, highlighter and eraser with a finger or Apple Pencil
+• Draw or type your signature once, place it anywhere
+• Smart Redact removes sensitive text from the file for good, not just from view
+• Scan paper with the camera into a clean, searchable PDF
+• Reorder, rotate, duplicate, delete and merge pages
+• Find any word in a document
+• Your original file is kept the first time you edit, and every change can be undone
+
+PRIVATE BY DESIGN
+Your documents, your details and your signatures never leave your device unless you share them. Folio has no account, no analytics and no ads.
+
+FOLIO PRO
+Fill it for me, Ask Folio, Smart Redact, searchable scans and unlimited signatures are part of Folio Pro, available as a yearly subscription with a free trial or a one-time lifetime purchase. Reading, marking up, signing, the document summary and Share safely's checks are free.
+
+Payment is charged to your Apple Account. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period, and can be managed in your Apple Account settings.
+
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://frizzyfrizwan.github.io/Story/folio/privacy.html

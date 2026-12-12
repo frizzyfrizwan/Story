@@ -3,11 +3,12 @@ name: Website
 # Publishes the project site to GitHub Pages:
 #   /            Vigil (Vigil/site)
 #   /dossier/    Dossier web app (built from Dossier/) and its privacy policy
+#   /folio/      Folio support page and privacy policy (Folio/site)
 # Enable once: repo Settings → Pages → Source: "GitHub Actions".
 on:
   push:
     branches: ["master"]
-    paths: ["Vigil/site/**", "Dossier/**", ".github/workflows/pages.yml"]
+    paths: ["Vigil/site/**", "Dossier/**", "Folio/site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,8 @@ jobs:
           cp -R Vigil/site/. _site/
           cp Dossier/site/index.html _site/dossier/index.html
           cp Dossier/docs/privacy.html _site/dossier/privacy.html
+          mkdir -p _site/folio
+          cp -R Folio/site/. _site/folio/
           ls -R _site | head -40
       - uses: actions/configure-pages@v5
         with:

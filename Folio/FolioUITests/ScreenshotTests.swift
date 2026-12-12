@@ -126,6 +126,14 @@ final class ScreenshotTests: XCTestCase {
         snapshot("10-my-details", app)
     }
 
+    func test12Paywall() {
+        let app = launch(["-demo", "-demo-paywall"])
+        XCTAssertTrue(element(labelled: "Folio Pro", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(element(labelled: "$19.99", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Restore purchases"].exists)
+        snapshot("12-paywall", app)
+    }
+
     func test11TextMode() {
         let app = launch(["-demo-open"])
         XCTAssertTrue(app.buttons["Text"].waitForExistence(timeout: 15))

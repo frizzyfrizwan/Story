@@ -1,0 +1,12 @@
+Folio works entirely on the device. There is no login, server or demo account.
+
+To try the main features quickly:
+1. On the empty library, tap "Try a sample form". It opens a three-page rental application.
+2. In the document, the card at the top shows what the document is, its deadlines and where to sign.
+3. Settings › My details: enter a name and address. Then in a form tap "Fill it for me" (card at the top, or the ... menu). Folio lists every blank it found; tap Fill.
+4. Tap Ask in the dock and type "sign page 1 and black out the email".
+5. ... menu › Share safely checks the file for sensitive details before sharing.
+
+Fill it for me, Ask Folio, Smart Redact and searchable scans are Folio Pro features (in-app purchase, yearly subscription with free trial or lifetime). Restore purchases is in Settings.
+
+The document summary uses Apple's on-device Foundation Models framework when the device supports Apple Intelligence, and a built-in summary otherwise. Nothing is sent off the device.

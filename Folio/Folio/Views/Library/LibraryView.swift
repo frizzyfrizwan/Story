@@ -208,6 +208,9 @@ struct LibraryView: View {
                     bigAction("Scan paper", detail: "Auto-crop, straighten, OCR with Pro", symbol: "doc.viewfinder") { showScanner = true }
                 }
                 bigAction("Photos to PDF", detail: "Pick images from your library", symbol: "photo.on.rectangle") { showPhotos = true }
+                bigAction("Try a sample form", detail: "See Fill it for me in action", symbol: "wand.and.stars") {
+                    Task { await create(DemoSeeder.makeSampleForm(), name: "Sample rental application", isScanned: false) }
+                }
             }
             .frame(maxWidth: 420)
         }

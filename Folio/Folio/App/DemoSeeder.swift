@@ -9,6 +9,16 @@ enum DemoSeeder {
         CommandLine.arguments.contains("-demo") || CommandLine.arguments.contains("-demo-open")
     }
 
+    /// Debug builds launched with `-demo-paywall` show the paywall with the
+    /// configured prices, for the App Store in-app purchase screenshot.
+    static var showsSamplePrices: Bool {
+        #if DEBUG
+        return CommandLine.arguments.contains("-demo-paywall")
+        #else
+        return false
+        #endif
+    }
+
     private static var shouldOpenEditor: Bool {
         CommandLine.arguments.contains("-demo-open")
     }
@@ -50,7 +60,7 @@ enum DemoSeeder {
         guard isRequested else { return }
         settings.hasSeenWelcome = true
         #if DEBUG
-        if !store.debugUnlock { store.debugUnlock = true }
+        if store.debugUnlock == showsSamplePrices { store.debugUnlock = !showsSamplePrices }
         #endif
         if me.profile.isEmpty { me.save(sampleProfile) }
         if signatures.signatures.isEmpty, let typed = SignaturePadView.renderTyped(sampleProfile.fullName) {
@@ -68,6 +78,10 @@ enum DemoSeeder {
         if shouldOpenEditor, let form {
             router.pendingDemoScreen = requestedScreen
             router.openEditor(form.id)
+        }
+        if showsSamplePrices {
+            router.paywallFeature = nil
+            router.showPaywall = true
         }
     }
 

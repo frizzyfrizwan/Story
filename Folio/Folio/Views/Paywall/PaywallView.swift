@@ -110,6 +110,11 @@ struct PaywallView: View {
                 ProgressView("Loading plans…")
                     .frame(maxWidth: .infinity)
                     .padding()
+            } else if store.products.isEmpty && DemoSeeder.showsSamplePrices {
+                // Debug-only preview with the prices configured in App Store
+                // Connect, for the in-app purchase review screenshot.
+                planRow(id: .yearly, badge: "Most popular", detail: "1 week free, then $19.99 per year. Cancel any time.", price: "$19.99")
+                planRow(id: .lifetime, badge: "Pay once", detail: "One payment, every Pro feature forever.", price: "$29.99")
             } else if store.products.isEmpty {
                 VStack(spacing: 8) {
                     Text("Plans couldn't be loaded.")
@@ -132,6 +137,10 @@ struct PaywallView: View {
     }
 
     private func planCard(product: Product, id: StoreService.ProductID, badge: String) -> some View {
+        planRow(id: id, badge: badge, detail: planDetail(for: product, id: id), price: product.displayPrice)
+    }
+
+    private func planRow(id: StoreService.ProductID, badge: String, detail: String, price: String) -> some View {
         let isSelected = selected == id
         return Button {
             Haptics.selection()
@@ -152,12 +161,12 @@ struct PaywallView: View {
                             .background(Color.accentColor.opacity(0.14), in: Capsule())
                             .foregroundStyle(Color.accentColor)
                     }
-                    Text(planDetail(for: product, id: id))
+                    Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(product.displayPrice)
+                Text(price)
                     .font(.body.weight(.semibold))
             }
             .padding(16)
@@ -220,7 +229,7 @@ struct PaywallView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(store.products.isEmpty || store.isPurchasing)
+            .disabled((store.products.isEmpty && !DemoSeeder.showsSamplePrices) || store.isPurchasing)
 
             Button("Restore purchases") {
                 Task {
@@ -233,6 +242,9 @@ struct PaywallView: View {
     }
 
     private var ctaTitle: String {
+        if selected == .yearly, store.products.isEmpty, DemoSeeder.showsSamplePrices {
+            return "Start free trial"
+        }
         if selected == .yearly,
            let yearly = store.product(.yearly),
            let offer = yearly.subscription?.introductoryOffer,
