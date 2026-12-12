@@ -932,7 +932,7 @@ final class EditorViewModel {
     func refreshBriefCounts() async {
         guard var current = brief else { return }
         let spots = await detectFormFields()
-        current.blankCount = spots.filter { !$0.field.isMark }.count
+        current.blankCount = spots.filter { !$0.isLikelyForSomeoneElse }.count
         current.signPages = Array(Set(spots.filter(\.field.isMark).map(\.pageIndex))).sorted()
         current.pageCount = pageCount
         brief = current

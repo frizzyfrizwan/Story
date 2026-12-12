@@ -25,7 +25,8 @@ def main(source: str, output: str) -> int:
             attachments = entry.get("attachments", [entry]) if isinstance(entry, dict) else []
             for attachment in attachments:
                 exported = attachment.get("exportedFileName")
-                if not exported:
+                # Failing tests attach text reports too; keep only images.
+                if not exported or not exported.lower().endswith((".png", ".jpg", ".jpeg", ".heic")):
                     continue
                 name = attachment.get("suggestedHumanReadableName") or exported
                 name = re.sub(r"_\d+_[0-9A-Fa-f-]{36}", "", name)

@@ -19,7 +19,7 @@ struct DocumentBrief: Equatable {
     var dueItems: [DueItem]
     /// 0-based pages with a signature or initials line.
     var signPages: [Int]
-    /// Typed blanks "Fill it for me" can fill.
+    /// Places "Fill it for me" can fill for you, signatures included.
     var blankCount: Int
     var pageCount: Int
     var usedOnDeviceModel: Bool
@@ -69,7 +69,8 @@ enum DocumentBriefer {
     static func heuristic(for document: PDFDocument, spots: [FormFieldSpot], now: Date = .now) -> DocumentBrief {
         let text = documentText(document)
         let firstPage = document.page(at: 0)?.string ?? ""
-        let blanks = spots.filter { !$0.field.isMark }.count
+        // Everything "Fill it for me" offers you, signatures included.
+        let blanks = spots.filter { !$0.isLikelyForSomeoneElse }.count
         var signPages = Set(spots.filter(\.field.isMark).map(\.pageIndex))
         for index in 0..<min(document.pageCount, 40) {
             if let pageText = document.page(at: index)?.string?.lowercased(), pageText.contains("sign here") {
