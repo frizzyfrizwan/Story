@@ -206,7 +206,7 @@ final class FillFormTests: XCTestCase {
     func testAskFolioRedactsAccountNumbers() async throws {
         let model = try await makeModel()
         let candidates = await model.redactionCandidates(matching: "account number", profile: DemoSeeder.sampleProfile)
-        XCTAssertEqual(candidates.map(\.text), ["0042-7781-3309"])
+        XCTAssertEqual(candidates.map(\.text), ["0042-7781-3309", "121000358"], "The routing number goes with the account number")
         let named = await model.redactionCandidates(matching: "my name", profile: DemoSeeder.sampleProfile)
         XCTAssertTrue(named.isEmpty, "The sample form doesn't contain Jane's name yet")
     }
@@ -348,6 +348,7 @@ final class ShareSafetyTests: XCTestCase {
         XCTAssertTrue(report.patchedPages.isEmpty)
         XCTAssertFalse(report.isClean)
         XCTAssertEqual(report.sensitiveGroups.first?.kind, .accountNumber)
+        XCTAssertFalse(report.sensitive.contains { $0.kind == .phone && $0.text == "121000358" }, "A routing number isn't a phone number")
     }
 
     func testFindsTextHiddenUnderARetypePatch() throws {

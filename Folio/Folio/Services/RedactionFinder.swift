@@ -92,9 +92,10 @@ enum RedactionFinder {
     private enum Patterns {
         static let cardNumber = try! NSRegularExpression(pattern: #"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"#)
         static let ssn = try! NSRegularExpression(pattern: #"\b\d{3}-\d{2}-\d{4}\b"#)
-        /// "Account number: 0012-3456-78", "Acct # 99812", captures the value.
+        /// "Account number: 0012-3456-78", "Acct # 99812", "routing 121000358",
+        /// captures the value. Bank routing numbers count as account details.
         static let accountNumber = try! NSRegularExpression(
-            pattern: #"(?i)\b(?:account|acct)\.?[ \t]*(?:number|num|no\.?|#)?[ \t]*[:#]?[ \t]*([A-Z0-9][A-Z0-9-]{4,}[A-Z0-9])"#
+            pattern: #"(?i)\b(?:account|acct|routing|aba|sort[ \t]+code)\.?[ \t]*(?:number|num|no\.?|#)?[ \t]*[:#]?[ \t]*([A-Z0-9][A-Z0-9-]{4,}[A-Z0-9])"#
         )
     }
 
