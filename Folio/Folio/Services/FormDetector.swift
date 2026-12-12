@@ -71,7 +71,7 @@ enum FormDetector {
         let alternatives = labelPhrases
             .map(\.phrase)
             .sorted { $0.count > $1.count }
-            .map { NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: " ", with: "\\s+") }
+            .map { NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: " ", with: " +") }
             .joined(separator: "|")
         return try! NSRegularExpression(pattern: "(?i)(?<![A-Za-z])(\(alternatives))(?![A-Za-z])")
     }()
@@ -467,12 +467,38 @@ enum FormDetector {
             let full = NSRange(location: start, length: end - start)
             let text = ns.substring(with: full)
             guard !text.trimmed.isEmpty else { return nil }
-            return PageTextLine(text: text, rect: line.bounds(for: page)) { sub in
+            let boundsOfRange: (NSRange) -> CGRect = { sub in
                 let absolute = NSRange(location: full.location + sub.location, length: sub.length)
                 guard NSMaxRange(absolute) <= ns.length else { return .null }
                 return page.selection(for: absolute)?.bounds(for: page) ?? .null
             }
+            return PageTextLine(text: separatingColumns(text, boundsOfRange: boundsOfRange), rect: line.bounds(for: page), boundsOfRange: boundsOfRange)
         }
+    }
+
+    /// PDFKit joins text across a wide gap with a single space, so
+    /// "Tenant Signature" and a "Date" column far to its right read as
+    /// "Tenant Signature Date", which is a label of its own. A space inside
+    /// a label that spans such a gap becomes a tab, which labels never cross.
+    /// The text keeps its length, so ranges still line up.
+    static func separatingColumns(_ text: String, boundsOfRange: (NSRange) -> CGRect) -> String {
+        let result = NSMutableString(string: text)
+        for match in labelMatches(in: text) {
+            for offset in 1..<max(1, match.range.length - 1) {
+                let index = match.range.location + offset
+                guard result.character(at: index) == 0x20,
+                      result.character(at: index - 1) != 0x20 else { continue }
+                var next = index + 1
+                while next < NSMaxRange(match.range), result.character(at: next) == 0x20 { next += 1 }
+                let before = boundsOfRange(NSRange(location: index - 1, length: 1))
+                let after = boundsOfRange(NSRange(location: next, length: 1))
+                guard !before.isNull, !after.isNull else { continue }
+                if after.minX - before.maxX > max(before.height, 10) {
+                    result.replaceCharacters(in: NSRange(location: index, length: 1), with: "\t")
+                }
+            }
+        }
+        return result as String
     }
 
     /// Text lines from OCR on a page that has no text layer.

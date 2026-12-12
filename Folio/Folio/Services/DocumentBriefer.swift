@@ -146,9 +146,15 @@ enum DocumentBriefer {
         var days = Set<Date>()
 
         for match in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            guard let date = match.date, date >= earliest, date <= latest else { continue }
+            guard var date = match.date else { continue }
+            // "ends on January 11, 2028" reads as a span from today; the date
+            // that matters is where it ends.
+            if match.duration != 0 { date = date.addingTimeInterval(match.duration) }
+            guard date >= earliest, date <= latest else { continue }
             let start = max(0, match.range.location - 90)
             var context = ns.substring(with: NSRange(location: start, length: match.range.location - start))
+            // The detector folds "due on" / "ends on" into the date itself.
+            context += leadingWords(of: ns.substring(with: match.range))
             if let cut = context.lastIndex(where: { ".!?;".contains($0) }) {
                 context = String(context[context.index(after: cut)...])
             }
@@ -159,6 +165,21 @@ enum DocumentBriefer {
             items.append(DocumentBrief.DueItem(title: dueTitle(from: context), date: date))
         }
         return Array(items.sorted { $0.date < $1.date }.prefix(limit))
+    }
+
+    private static let dateLeadIns: Set<String> = [
+        "due", "on", "by", "before", "until", "till", "ends", "end", "ending", "starts", "start", "begins",
+        "expires", "expire", "from", "at", "no", "later", "than", "effective", "the", "of", "is", "renews",
+    ]
+
+    /// "ends on January 11, 2028" → " ends on"
+    static func leadingWords(of matched: String) -> String {
+        var words: [String] = []
+        for word in matched.split(whereSeparator: \.isWhitespace) {
+            guard dateLeadIns.contains(word.lowercased()) else { break }
+            words.append(String(word))
+        }
+        return words.isEmpty ? "" : " " + words.joined(separator: " ")
     }
 
     private static let actionVerbs = try! NSRegularExpression(
