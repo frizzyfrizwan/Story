@@ -16,7 +16,11 @@ struct FormFieldSpot: Identifiable {
     var context: String = ""
 
     /// Lines meant for someone else (landlord, witness, office use) start unselected.
-    var isLikelyForSomeoneElse: Bool { FormDetector.isLikelyOtherParty(label + " " + context) }
+    /// The words naming this field itself don't count: "Employer:" asks for
+    /// your employer, while "Employer signature" is someone else's line.
+    var isLikelyForSomeoneElse: Bool {
+        FormDetector.isLikelyOtherParty(FormDetector.removingPhrases(of: field, from: label + " " + context))
+    }
 }
 
 /// One line of text on a page, with a way to measure any part of it.
@@ -93,6 +97,16 @@ enum FormDetector {
         "employer", "customer", "client", "patient", "guardian", "parent", "witness", "spouse",
         "borrower", "lessee", "lessor", "member", "student", "signer", "party", "x",
     ]
+
+    /// `text` with every label phrase for `field` blanked out.
+    static func removingPhrases(of field: ProfileField, from text: String) -> String {
+        var result = text as NSString
+        for match in labelMatches(in: text).reversed() where match.field == field
+            || (field == .street && match.field == .address) {
+            result = result.replacingCharacters(in: match.range, with: " ") as NSString
+        }
+        return result as String
+    }
 
     static func isLikelyOtherParty(_ label: String) -> Bool {
         let lower = label.lowercased()
@@ -245,6 +259,7 @@ enum FormDetector {
     static func flatSpots(in lines: [PageTextLine], pageIndex: Int, pageBounds: CGRect) -> [FormFieldSpot] {
         var spots: [FormFieldSpot] = []
         var consumedRuns = Set<String>()
+        var consumedLabels = Set<String>()
 
         // 1. "Label: ____" and "Label:" with the blank to its right.
         for (lineIndex, line) in lines.enumerated() {
@@ -283,55 +298,103 @@ enum FormDetector {
                 }
                 rect.origin.y = min(rect.origin.y, labelRect.minY)
                 rect.size.height = max(rect.height, labelRect.height)
-                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: line.text))
+                consumedLabels.insert("\(lineIndex):\(match.range.location)")
+                // Each "Label:" on a line is its own question, so the label is the context.
+                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: label))
             }
         }
 
-        // 2. "________" with the label printed on the line underneath.
+        // Every label on the page with where it sits, for the two passes
+        // below. They go by position, not by line, because PDFKit sometimes
+        // merges a rule and the label under it into one line of text.
+        struct PlacedLabel {
+            let line: Int
+            let index: Int
+            let matches: [LabelMatch]
+            let rect: CGRect
+            var key: String { "\(line):\(matches[index].range.location)" }
+            var match: LabelMatch { matches[index] }
+        }
+        var placed: [PlacedLabel] = []
+        for (lineIndex, line) in lines.enumerated() {
+            let matches = labelMatches(in: line.text)
+            for i in matches.indices {
+                let rect = line.boundsOfRange(matches[i].range)
+                guard !rect.isNull, rect.width > 0 else { continue }
+                placed.append(PlacedLabel(line: lineIndex, index: i, matches: matches, rect: rect))
+            }
+        }
+
+        // 2. "________" with the label printed underneath it.
         for (lineIndex, line) in lines.enumerated() {
             let ns = line.text as NSString
             for run in underscoreRun.matches(in: line.text, range: NSRange(location: 0, length: ns.length)) {
                 guard !consumedRuns.contains("\(lineIndex):\(run.range.location)") else { continue }
                 let runRect = line.boundsOfRange(run.range)
                 guard !runRect.isNull, runRect.width > 20 else { continue }
-                let candidates = lines.enumerated()
-                    .filter { $0.offset != lineIndex && $0.element.rect.maxY <= runRect.midY
-                        && runRect.minY - $0.element.rect.maxY < max(runRect.height, 10) * 2.5 }
-                    .sorted { $0.element.rect.maxY > $1.element.rect.maxY }
-                    .map(\.element)
-                search: for labelLine in candidates {
-                    let labelMatchesBelow = labelMatches(in: labelLine.text)
-                    for (i, match) in labelMatchesBelow.enumerated() {
-                        let labelRect = labelLine.boundsOfRange(match.range)
-                        guard !labelRect.isNull, labelRect.midX > runRect.minX - 12, labelRect.midX < runRect.maxX + 12 else { continue }
-                        let label = segmentLabel(labelLine.text, matches: labelMatchesBelow, index: i)
-                        var rect = runRect
-                        rect.size.height = max(runRect.height, labelRect.height)
-                        spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: labelLine.text))
-                        break search
-                    }
+                let below = placed.filter { label in
+                    !consumedLabels.contains(label.key)
+                        && label.rect.maxY <= runRect.midY
+                        && runRect.minY - label.rect.maxY < max(runRect.height, 10) * 2.5
+                        && label.rect.midX > runRect.minX - 12 && label.rect.midX < runRect.maxX + 12
                 }
+                guard let top = below.map(\.rect.maxY).max(),
+                      let chosen = below.filter({ $0.rect.maxY > top - 3 }).min(by: { $0.rect.minX < $1.rect.minX })
+                else { continue }
+                consumedRuns.insert("\(lineIndex):\(run.range.location)")
+                consumedLabels.insert(chosen.key)
+                let labelText = lines[chosen.line].text
+                var rect = runRect
+                rect.size.height = max(runRect.height, chosen.rect.height)
+                spots.append(FormFieldSpot(
+                    pageIndex: pageIndex,
+                    field: chosen.match.field,
+                    label: segmentLabel(labelText, matches: chosen.matches, index: chosen.index),
+                    rect: rect,
+                    widget: nil,
+                    context: labelText
+                ))
             }
         }
 
-        // 3. A line that is only a label like "Tenant Signature" under a drawn
-        //    rule: the blank is just above the label.
-        for line in lines where isOnlyLabels(line.text) {
-            let lineMatches = labelMatches(in: line.text)
-            for (i, match) in lineMatches.enumerated() where [.signature, .initials, .date, .fullName].contains(match.field) {
-                let labelRect = line.boundsOfRange(match.range)
-                guard !labelRect.isNull, labelRect.width > 0 else { continue }
-                let rect = CGRect(
-                    x: labelRect.minX,
-                    y: labelRect.maxY + 2,
-                    width: min(max(labelRect.width, 170), pageBounds.maxX - 36 - labelRect.minX),
-                    height: max(labelRect.height, 12)
-                )
-                let label = segmentLabel(line.text, matches: lineMatches, index: i)
-                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: line.text))
-            }
+        // 3. A label on its own, like "Tenant Signature", under a drawn rule:
+        //    the blank is just above the label.
+        for label in placed where [.signature, .initials, .date, .fullName].contains(label.match.field) {
+            guard !consumedLabels.contains(label.key) else { continue }
+            let text = lines[label.line].text
+            guard isOnlyLabels(piece(of: text, around: label.match.range)) else { continue }
+            let rect = CGRect(
+                x: label.rect.minX,
+                y: label.rect.maxY + 2,
+                width: min(max(label.rect.width, 170), pageBounds.maxX - 36 - label.rect.minX),
+                height: max(label.rect.height, 12)
+            )
+            spots.append(FormFieldSpot(
+                pageIndex: pageIndex,
+                field: label.match.field,
+                label: segmentLabel(text, matches: label.matches, index: label.index),
+                rect: rect,
+                widget: nil,
+                context: text
+            ))
         }
         return spots
+    }
+
+    /// The stretch of a line around `range`, cut at line breaks, tabs and
+    /// underscore rules: "____ Tenant Signature   Date" → "Tenant Signature   Date".
+    static func piece(of text: String, around range: NSRange) -> String {
+        let ns = text as NSString
+        var cuts = [0, ns.length]
+        for run in underscoreRun.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            cuts += [run.range.location, NSMaxRange(run.range)]
+        }
+        for i in 0..<ns.length where [0x0A, 0x0D, 0x09, 0x2028].contains(Int(ns.character(at: i))) {
+            cuts += [i, i + 1]
+        }
+        let lower = cuts.filter { $0 <= range.location }.max() ?? 0
+        let upper = cuts.filter { $0 >= NSMaxRange(range) }.min() ?? ns.length
+        return ns.substring(with: NSRange(location: lower, length: upper - lower)).trimmed
     }
 
     /// What follows a label must look like a blank: a colon and/or a rule,

@@ -74,7 +74,8 @@ final class FormDetectorTests: XCTestCase {
         XCTAssertTrue(spots.contains { $0.pageIndex == 1 && $0.field == .initials })
 
         let lastPageSignatures = spots.filter { $0.pageIndex == 2 && $0.field == .signature }
-        XCTAssertTrue(lastPageSignatures.contains { !$0.isLikelyForSomeoneElse }, "The tenant's signature line should be found")
+        let lastPageLines = FormDetector.textLines(on: document.page(at: 2)!).map { "\($0.text.debugDescription) \($0.rect)" }
+        XCTAssertTrue(lastPageSignatures.contains { !$0.isLikelyForSomeoneElse }, "The tenant's signature line should be found. Lines: \(lastPageLines)")
         XCTAssertTrue(lastPageSignatures.contains { $0.isLikelyForSomeoneElse }, "The landlord's line should be recognised as someone else's")
 
         for spot in spots {
@@ -228,13 +229,37 @@ final class DocumentBrieferTests: XCTestCase {
         XCTAssertTrue(brief.signPages.contains(2))
         XCTAssertEqual(brief.headline, "Rental application · 3 pages")
 
-        XCTAssertEqual(brief.dueItems.count, 3, "\(brief.dueItems.map(\.title))")
+        XCTAssertEqual(
+            brief.dueItems.map(\.title),
+            ["Return this application", "First month's rent is due", "The lease ends"],
+            "Text read: \(DocumentBriefer.documentText(document).debugDescription)"
+        )
         let calendar = Calendar.current
-        let first = try! XCTUnwrap(brief.dueItems.first)
-        XCTAssertEqual(first.title, "Return this application")
-        XCTAssertTrue(calendar.isDate(first.date, inSameDayAs: calendar.date(byAdding: .day, value: 10, to: now)!))
-        XCTAssertEqual(brief.dueItems[1].title, "First month's rent is due")
-        XCTAssertEqual(brief.dueItems[2].title, "The lease ends")
+        if let first = brief.dueItems.first {
+            XCTAssertTrue(calendar.isDate(first.date, inSameDayAs: calendar.date(byAdding: .day, value: 10, to: now)!))
+        }
+    }
+
+    /// Prints what PDFKit extracts from the sample form, so a failure in
+    /// the detectors above can be read straight from the test log.
+    func testDumpSampleFormText() {
+        let document = DemoSeeder.makeSampleForm()
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index) else { continue }
+            print("FOLIO-DUMP page \(index) string: \((page.string ?? "").debugDescription)")
+            for line in FormDetector.textLines(on: page) {
+                print("FOLIO-DUMP page \(index) line \(line.text.debugDescription) rect \(line.rect)")
+            }
+            for spot in FormDetector.detect(on: page, pageIndex: index, lines: FormDetector.textLines(on: page)) {
+                print("FOLIO-DUMP page \(index) spot \(spot.field.rawValue) \(spot.label.debugDescription) rect \(spot.rect) other \(spot.isLikelyForSomeoneElse)")
+            }
+        }
+        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) {
+            let text = DocumentBriefer.documentText(document)
+            for match in detector.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)) {
+                print("FOLIO-DUMP date \((text as NSString).substring(with: match.range).debugDescription) -> \(String(describing: match.date))")
+            }
+        }
     }
 
     func testSignLineWording() {
