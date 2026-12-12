@@ -26,6 +26,12 @@ enum RedactionFinder {
                 let key = "id|\(match)"
                 if seenText.insert(key).inserted { found.append((.idNumber, match)) }
             }
+            var accountNumbers = Set<String>()
+            for match in captures(of: Patterns.accountNumber, in: text) where match.contains(where: \.isNumber) {
+                accountNumbers.insert(match)
+                let key = "account|\(match)"
+                if seenText.insert(key).inserted { found.append((.accountNumber, match)) }
+            }
 
             detector?.enumerateMatches(in: text, options: [], range: fullRange) { result, _, _ in
                 guard let result else { return }
@@ -36,7 +42,7 @@ enum RedactionFinder {
                 case .link:
                     kind = result.url?.scheme?.lowercased() == "mailto" ? .email : .url
                 case .phoneNumber:
-                    if Luhn.isValid(matched) || Self.looksLikeID(matched) { return }
+                    if Luhn.isValid(matched) || Self.looksLikeID(matched) || accountNumbers.contains(matched) { return }
                     kind = .phone
                 case .address:
                     kind = .address
@@ -86,11 +92,25 @@ enum RedactionFinder {
     private enum Patterns {
         static let cardNumber = try! NSRegularExpression(pattern: #"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"#)
         static let ssn = try! NSRegularExpression(pattern: #"\b\d{3}-\d{2}-\d{4}\b"#)
+        /// "Account number: 0012-3456-78", "Acct # 99812", captures the value.
+        static let accountNumber = try! NSRegularExpression(
+            pattern: #"(?i)\b(?:account|acct)\.?[ \t]*(?:number|num|no\.?|#)?[ \t]*[:#]?[ \t]*([A-Z0-9][A-Z0-9-]{4,}[A-Z0-9])"#
+        )
     }
 
     private static func looksLikeID(_ text: String) -> Bool {
         let range = NSRange(location: 0, length: (text as NSString).length)
         return Patterns.ssn.firstMatch(in: text, options: [], range: range) != nil
+    }
+
+    /// The first capture group of every match.
+    private static func captures(of regex: NSRegularExpression, in text: String) -> [String] {
+        let nsText = text as NSString
+        let range = NSRange(location: 0, length: nsText.length)
+        return regex.matches(in: text, options: [], range: range).compactMap { match in
+            guard match.numberOfRanges > 1, match.range(at: 1).location != NSNotFound else { return nil }
+            return nsText.substring(with: match.range(at: 1))
+        }
     }
 
     private static func matches(of regex: NSRegularExpression, in text: String) -> [String] {

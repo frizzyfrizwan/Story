@@ -4,7 +4,7 @@ import Foundation
 /// A piece of sensitive text Smart Redact found in the document.
 struct RedactionCandidate: Identifiable, Hashable {
     enum Kind: String, CaseIterable, Identifiable {
-        case email, phone, url, address, cardNumber, idNumber, custom
+        case email, phone, url, address, cardNumber, idNumber, accountNumber, custom
 
         var id: String { rawValue }
 
@@ -16,6 +16,7 @@ struct RedactionCandidate: Identifiable, Hashable {
             case .address: return "Street addresses"
             case .cardNumber: return "Card numbers"
             case .idNumber: return "ID numbers"
+            case .accountNumber: return "Account numbers"
             case .custom: return "Your terms"
             }
         }
@@ -28,6 +29,7 @@ struct RedactionCandidate: Identifiable, Hashable {
             case .address: return "mappin.and.ellipse"
             case .cardNumber: return "creditcard"
             case .idNumber: return "person.text.rectangle"
+            case .accountNumber: return "building.columns"
             case .custom: return "textformat.abc"
             }
         }

@@ -28,8 +28,8 @@ struct SettingsView: View {
                             Text(store.isPro ? "Folio Pro is active" : "Folio Pro")
                                 .font(.body.weight(.semibold))
                             Text(store.isPro
-                                 ? "OCR, Smart Redact and the signature vault are unlocked."
-                                 : "Scan to searchable PDF, Smart Redact and more.")
+                                 ? "Fill it for me, Ask Folio, OCR and Smart Redact are unlocked."
+                                 : "Fill it for me, Ask Folio, Smart Redact and more.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -49,6 +49,16 @@ struct SettingsView: View {
                     if store.isPro, let url = URL(string: "https://apps.apple.com/account/subscriptions") {
                         Link("Manage subscription", destination: url)
                     }
+                }
+
+                Section {
+                    NavigationLink {
+                        MeProfileView()
+                    } label: {
+                        Label("My details", systemImage: "person.crop.circle")
+                    }
+                } footer: {
+                    Text("What Fill it for me types into forms. Stays on this phone.")
                 }
 
                 Section {

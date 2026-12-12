@@ -132,6 +132,9 @@ enum EditorSheet: String, Identifiable {
     case signaturePicker
     case smartRedact
     case info
+    case fillForm
+    case shareSafely
+    case askFolio
 
     var id: String { rawValue }
 }

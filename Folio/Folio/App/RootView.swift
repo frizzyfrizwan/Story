@@ -5,6 +5,8 @@ struct RootView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(StoreService.self) private var store
     @Environment(LibraryStore.self) private var library
+    @Environment(MeProfileStore.self) private var me
+    @Environment(SignatureStore.self) private var signatures
 
     var body: some View {
         @Bindable var router = router
@@ -21,7 +23,7 @@ struct RootView: View {
         }
         .tint(.accentColor)
         .task {
-            await DemoSeeder.seedIfRequested(library: library, settings: settings, router: router)
+            await DemoSeeder.seedIfRequested(library: library, settings: settings, router: router, me: me, signatures: signatures, store: store)
         }
         .sheet(isPresented: $router.showPaywall) {
             PaywallView(feature: router.paywallFeature)

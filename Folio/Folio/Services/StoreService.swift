@@ -5,8 +5,8 @@ import StoreKit
 @MainActor @Observable
 final class StoreService {
     enum ProductID: String, CaseIterable {
-        case yearly = "app.folio.pro.yearly"
-        case lifetime = "app.folio.pro.lifetime"
+        case yearly = "com.faisalrizwan.folio.pro.yearly"
+        case lifetime = "com.faisalrizwan.folio.pro.lifetime"
     }
 
     private(set) var products: [Product] = []

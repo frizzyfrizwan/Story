@@ -243,10 +243,17 @@ struct PaywallView: View {
     }
 
     private var footer: some View {
-        Text("Payment is charged to your Apple ID. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel in Settings › Apple ID › Subscriptions.")
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .multilineTextAlignment(.center)
+        VStack(spacing: 10) {
+            Text("Payment is charged to your Apple ID. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the period. Manage or cancel in Settings › Apple ID › Subscriptions.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 16) {
+                Link("Terms of Use", destination: FolioLinks.terms)
+                Link("Privacy Policy", destination: FolioLinks.privacy)
+            }
+            .font(.caption2.weight(.medium))
+        }
     }
 
     private func purchase() async {
