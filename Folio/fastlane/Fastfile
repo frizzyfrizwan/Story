@@ -1,0 +1,30 @@
+# Uploads Folio's App Store listing (text, URLs, categories, review notes and
+# framed screenshots) with the App Store Connect API key, and optionally
+# submits the newest build for review. Run by .github/workflows/appstore-folio.yml.
+default_platform(:ios)
+
+platform :ios do
+  desc "Upload the listing; pass submit:true to also submit the newest build for App Review"
+  lane :listing do |options|
+    submit = options[:submit].to_s == "true"
+    deliver(
+      api_key_path: ENV.fetch("ASC_API_KEY_JSON"),
+      app_identifier: "com.faisalrizwan.folio",
+      app_version: ENV.fetch("FOLIO_VERSION"),
+      platform: "ios",
+      skip_binary_upload: true,
+      skip_app_version_update: false,
+      metadata_path: "./fastlane/metadata",
+      screenshots_path: "./fastlane/screenshots",
+      overwrite_screenshots: true,
+      force: true,
+      run_precheck_before_submit: false,
+      submit_for_review: submit,
+      automatic_release: true,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        add_id_info_uses_idfa: false
+      }
+    )
+  end
+end

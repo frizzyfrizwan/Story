@@ -4,6 +4,9 @@ import SwiftUI
 struct ToolDock: View {
     @Bindable var model: EditorViewModel
 
+    @Environment(StoreService.self) private var store
+    @Environment(Router.self) private var router
+
     var body: some View {
         HStack(spacing: 2) {
             ForEach(EditorMode.allCases) { mode in
@@ -29,6 +32,16 @@ struct ToolDock: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Pages")
+
+            Button {
+                Haptics.tap()
+                guard router.requirePro(.askFolio, store: store) else { return }
+                model.activeSheet = .askFolio
+            } label: {
+                dockLabel("Ask", symbol: "sparkles", selected: false, accent: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ask Folio")
         }
         .padding(6)
         .floatingSurface()
@@ -46,7 +59,7 @@ struct ToolDock: View {
         }
     }
 
-    private func dockLabel(_ title: String, symbol: String, selected: Bool) -> some View {
+    private func dockLabel(_ title: String, symbol: String, selected: Bool, accent: Bool = false) -> some View {
         VStack(spacing: 3) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
@@ -54,8 +67,8 @@ struct ToolDock: View {
             Text(title)
                 .font(.caption2.weight(.medium))
         }
-        .frame(width: 56, height: 50)
-        .foregroundStyle(selected ? Color.accentColor : Color.primary)
+        .frame(width: 52, height: 50)
+        .foregroundStyle(selected || accent ? Color.accentColor : Color.primary)
         .background(
             selected ? Color.accentColor.opacity(0.14) : Color.clear,
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)

@@ -137,3 +137,11 @@ struct BusyOverlay: View {
         .transition(.opacity)
     }
 }
+
+/// Public pages App Review and users can reach.
+enum FolioLinks {
+    static let privacy = URL(string: "https://frizzyfrizwan.github.io/Story/folio/privacy.html")!
+    static let support = URL(string: "https://frizzyfrizwan.github.io/Story/folio/")!
+    /// Apple's standard licensed application end user license agreement.
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+}

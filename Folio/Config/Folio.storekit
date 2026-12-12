@@ -15,7 +15,7 @@
           "locale" : "en_US"
         }
       ],
-      "productID" : "app.folio.pro.lifetime",
+      "productID" : "com.faisalrizwan.folio.pro.lifetime",
       "referenceName" : "Folio Pro Lifetime",
       "type" : "NonConsumable"
     }
@@ -106,7 +106,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "app.folio.pro.yearly",
+          "productID" : "com.faisalrizwan.folio.pro.yearly",
           "recurringSubscriptionPeriod" : "P1Y",
           "referenceName" : "Folio Pro Yearly",
           "subscriptionGroupID" : "F0110000-0000-0000-0000-000000000010",

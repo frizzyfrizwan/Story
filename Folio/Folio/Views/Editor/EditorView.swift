@@ -20,6 +20,12 @@ struct EditorView: View {
     @State private var showImporter = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var confirmRecognize = false
+    @State private var calendarItem: DocumentBrief.DueItem?
+
+    private var showsBrief: Bool {
+        !model.isFinding && !model.isBriefDismissed && model.mode == .read
+            && model.pendingSignature == nil && (model.brief?.hasSomethingToShow ?? false)
+    }
 
     var body: some View {
         ZStack {
@@ -32,12 +38,22 @@ struct EditorView: View {
             if model.isFinding {
                 FindBar(model: model)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if showsBrief, let brief = model.brief {
+                BriefCard(
+                    brief: brief,
+                    onFill: openFill,
+                    onGoToPage: { model.goTo(page: $0) },
+                    onAddToCalendar: { calendarItem = $0 },
+                    onDismiss: { withAnimation(.snappy) { model.isBriefDismissed = true } }
+                )
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomControls
         }
         .animation(.snappy(duration: 0.25), value: model.isFinding)
+        .animation(.snappy(duration: 0.25), value: showsBrief)
         .overlay {
             if model.isBusy {
                 BusyOverlay(message: model.busyMessage, progress: model.busyProgress)
@@ -59,6 +75,15 @@ struct EditorView: View {
         }
         .sheet(item: $model.exportItem) { item in
             DocumentExporter(url: item.url)
+        }
+        .sheet(item: $calendarItem) { item in
+            CalendarEventSheet(
+                title: item.title,
+                date: item.date,
+                notes: "From \(model.record.name) in Folio",
+                onDone: { calendarItem = nil }
+            )
+            .ignoresSafeArea()
         }
         .fullScreenCover(isPresented: $showScanner) {
             DocumentScannerView(
@@ -107,7 +132,13 @@ struct EditorView: View {
         .onDisappear {
             Task { await model.saveNow() }
         }
+        .task { model.loadBrief() }
         .task { await applyDemoScreenIfNeeded() }
+    }
+
+    private func openFill() {
+        guard router.requirePro(.fillForMe, store: store) else { return }
+        model.activeSheet = .fillForm
     }
 
     /// Demo/screenshot mode: open a specific screen once the editor is up.
@@ -129,6 +160,12 @@ struct EditorView: View {
             model.findQuery = "Folio"
         case "redact":
             model.activeSheet = .smartRedact
+        case "fill":
+            model.activeSheet = .fillForm
+        case "share":
+            model.activeSheet = .shareSafely
+        case "ask":
+            model.activeSheet = .askFolio
         default:
             break
         }
@@ -193,6 +230,13 @@ struct EditorView: View {
                     renameText = model.record.name
                     model.isRenaming = true
                 }
+                Button(proTitle("Fill it for me"), systemImage: "text.badge.checkmark") {
+                    openFill()
+                }
+                Button(proTitle("Ask Folio"), systemImage: "sparkles") {
+                    guard router.requirePro(.askFolio, store: store) else { return }
+                    model.activeSheet = .askFolio
+                }
                 Button(proTitle("Recognize text"), systemImage: "text.magnifyingglass") {
                     guard router.requirePro(.recognizeText, store: store) else { return }
                     confirmRecognize = true
@@ -213,11 +257,11 @@ struct EditorView: View {
                 }
             }
             Section("Share") {
-                Button("Share PDF", systemImage: "square.and.arrow.up") {
-                    Task { await model.prepareShare(flattened: false) }
+                Button("Share safely", systemImage: "checkmark.shield") {
+                    model.activeSheet = .shareSafely
                 }
-                Button("Share flattened copy", systemImage: "square.and.arrow.up.on.square") {
-                    Task { await model.prepareShare(flattened: true) }
+                Button("Share the PDF as it is", systemImage: "square.and.arrow.up") {
+                    Task { await model.prepareShare(flattened: false) }
                 }
                 Button("Save to Files", systemImage: "folder") {
                     Task { await model.prepareExportToFiles() }
@@ -291,6 +335,12 @@ struct EditorView: View {
             SmartRedactSheet(model: model)
         case .info:
             DocumentInfoSheet(model: model)
+        case .fillForm:
+            FillFormSheet(model: model)
+        case .shareSafely:
+            ShareSafelySheet(model: model)
+        case .askFolio:
+            AskFolioSheet(model: model)
         }
     }
 

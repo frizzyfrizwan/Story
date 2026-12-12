@@ -49,6 +49,21 @@ enum OCRService {
         }
     }
 
+    /// Synchronous recognition for code already running off the main thread.
+    static func recognizeNow(_ cgImage: CGImage) -> [RecognizedLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.automaticallyDetectsLanguage = true
+        let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
+        guard (try? handler.perform([request])) != nil else { return [] }
+        return (request.results ?? []).compactMap { observation in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            let text = candidate.string.trimmed
+            return text.isEmpty ? nil : RecognizedLine(text: text, box: observation.boundingBox)
+        }
+    }
+
     /// Draws each recognised line as invisible text (PDF text render mode 3)
     /// so the page can be searched and selected but looks unchanged.
     ///

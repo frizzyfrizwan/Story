@@ -7,6 +7,7 @@ struct FolioApp: App {
     @State private var signatures = SignatureStore()
     @State private var router = Router()
     @State private var settings = AppSettings()
+    @State private var me = MeProfileStore()
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +17,7 @@ struct FolioApp: App {
                 .environment(signatures)
                 .environment(router)
                 .environment(settings)
+                .environment(me)
                 .task { await store.start() }
                 .onOpenURL { url in
                     Task { await router.open(externalURL: url, library: library) }
