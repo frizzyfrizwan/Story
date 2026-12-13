@@ -5,6 +5,9 @@ name: App Store resubmit (Folio)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/folio-status]
+    paths: [Folio/fastlane/asc_resubmit.py, .github/workflows/folio-resubmit.yml]
 
 jobs:
   status:
