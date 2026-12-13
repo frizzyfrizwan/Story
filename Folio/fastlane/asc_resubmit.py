@@ -84,6 +84,7 @@ def main():
         print("OK   content rights: no third-party content")
 
     # 2. Attach both products for review with the next version.
+    attach_failed = False
     for kind, path, item in (
         ("subscriptionSubmissions", "subscription", yearly),
         ("inAppPurchaseSubmissions", "inAppPurchaseV2", lifetime),
@@ -93,7 +94,13 @@ def main():
                 path: rel(item["type"], item["id"])}}})
             print(f"OK   {item['attributes']['productId']} added for review")
         except APIError as error:
-            print(f"--   {item['attributes']['productId']}: {str(error)[:300]}")
+            print(f"!!   {item['attributes']['productId']} could not be added: {error.body[:1500]}")
+            attach_failed = True
+    if attach_failed:
+        # Never send the app without its purchases: the paywall would offer
+        # products that can't be bought. Leave it for the person to finish.
+        print("!!   stopped before submitting; nothing is in review now")
+        return 1
 
     # 3. Submit the version (the products ride along with it).
     versions = call("GET", f"/v1/apps/{app_id}/appStoreVersions", params={"filter[platform]": "IOS"})["data"]
