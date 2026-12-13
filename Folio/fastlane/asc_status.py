@@ -50,6 +50,14 @@ def main():
     state = attrs.get("appVersionState") or attrs.get("appStoreState")
     report("INFO", f"Version {VERSION} state", str(state))
 
+    # Price and content rights: both block "Add for Review" when missing.
+    def price():
+        prices = call("GET", f"/v1/apps/{app_id}/appPriceSchedule/manualPrices", params={"limit": 1})
+        report("DONE" if prices.get("data") else "TODO", "App price", "set" if prices.get("data") else "no price chosen (Pricing and Availability)")
+    safe("App price", price)
+    rights = call("GET", f"/v1/apps/{app_id}").get("data", {}).get("attributes", {}).get("contentRightsDeclaration")
+    report("DONE" if rights else "TODO", "Content rights", str(rights) if rights else "not set (App Information)")
+
     # Builds
     def builds():
         latest = call("GET", "/v1/builds", params={
