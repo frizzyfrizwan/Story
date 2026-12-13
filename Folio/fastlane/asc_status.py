@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Report what's left before Folio can be submitted to App Review.
 
-Read-only. Prints DONE / TODO per item and never prints personal values
+Read-only, except that PICK_BUILD=1 attaches the newest processed build to
+the version when none is attached yet. Prints DONE / TODO per item and never prints personal values
 (the review contact's name, phone or email), because CI logs are public.
 
 App Privacy answers and the Paid Apps agreement have no public API, so they
@@ -59,6 +60,12 @@ def main():
             b = latest[0]["attributes"]
             report("INFO", "Newest build", f"{b.get('version')} uploaded {b.get('uploadedDate', '')[:16]}, {b.get('processingState')}")
         chosen = call("GET", f"/v1/appStoreVersions/{version['id']}/build").get("data")
+        if not chosen and latest and os.environ.get("PICK_BUILD") == "1" \
+                and latest[0]["attributes"].get("processingState") == "VALID":
+            call("PATCH", f"/v1/appStoreVersions/{version['id']}/relationships/build",
+                 {"data": {"type": "builds", "id": latest[0]["id"]}})
+            print("       picked the newest build for this version")
+            chosen = call("GET", f"/v1/appStoreVersions/{version['id']}/build").get("data")
         if chosen:
             number = chosen["attributes"].get("version")
             newest = latest[0]["attributes"].get("version") if latest else None
@@ -100,7 +107,10 @@ def main():
             report("TODO", "Age rating", "questionnaire not started")
             return
         values = decl["attributes"]
-        unanswered = [k for k, v in values.items() if v is None]
+        # Optional fields: a link, Korea's GRAC number, and the kids band
+        # (only for apps in the Kids category). Empty is the right answer.
+        optional = {"developerAgeRatingInfoUrl", "gracRatingClassificationNumber", "kidsAgeBand"}
+        unanswered = [k for k, v in values.items() if v is None and k not in optional]
         if unanswered:
             report("TODO", "Age rating", f"{len(unanswered)} of {len(values)} unanswered: {', '.join(sorted(unanswered))}")
         else:

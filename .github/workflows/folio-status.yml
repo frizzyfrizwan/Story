@@ -1,8 +1,8 @@
 name: App Store status (Folio)
 
-# Read-only check of what's left before Folio can go to App Review:
+# Check of what's left before Folio can go to App Review:
 # build picked, review contact, age rating, in-app purchases, submissions.
-# Never prints personal values; the result table is in the run summary.
+# Attaches the newest build if none is picked. Never prints personal values; the result table is in the run summary.
 on:
   workflow_dispatch:
   push:
@@ -43,5 +43,6 @@ jobs:
               handle.write(pem)
           os.chmod(path, 0o600)
           PY
+          export PICK_BUILD=1
           export FOLIO_VERSION=$(grep -m1 -oE 'MARKETING_VERSION = [0-9]+\.[0-9]+\.[0-9]+' Folio/Folio.xcodeproj/project.pbxproj | awk '{print $3}')
           "$RUNNER_TEMP/venv/bin/python" -I Folio/fastlane/asc_status.py
