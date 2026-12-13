@@ -2,12 +2,10 @@ name: App Store resubmit (Folio)
 
 # Cancels and resubmits Folio for review when Folio Pro (Yearly) was left
 # out of the first submission. Does nothing once Yearly is in review.
+# Run by hand only: it can cancel a submission that is waiting for review.
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/folio-status]
-    paths: [Folio/fastlane/asc_resubmit.py, .github/workflows/folio-resubmit.yml]
 
 jobs:
   status:
