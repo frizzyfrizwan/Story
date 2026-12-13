@@ -14,7 +14,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asc_products import APIError, BUNDLE_ID, LIFETIME_ID, YEARLY_ID, call  # noqa: E402
+from asc_products import APIError, BUNDLE_ID, LIFETIME_ID, YEARLY_ID, call, manual_prices  # noqa: E402
 
 VERSION = os.environ.get("FOLIO_VERSION", "1.0.0")
 rows = []
@@ -52,7 +52,7 @@ def main():
 
     # Price and content rights: both block "Add for Review" when missing.
     def price():
-        prices = call("GET", f"/v1/apps/{app_id}/appPriceSchedule/manualPrices", params={"limit": 1})
+        prices = manual_prices(app_id)
         report("DONE" if prices.get("data") else "TODO", "App price", "set" if prices.get("data") else "no price chosen (Pricing and Availability)")
     safe("App price", price)
     rights = call("GET", f"/v1/apps/{app_id}").get("data", {}).get("attributes", {}).get("contentRightsDeclaration")

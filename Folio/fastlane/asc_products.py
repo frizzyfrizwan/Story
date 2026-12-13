@@ -38,6 +38,14 @@ REVIEW_NOTE = (
 failures = []
 
 
+def manual_prices(app_id):
+    """The app's chosen prices; empty until a price is picked."""
+    schedule = call("GET", f"/v1/apps/{app_id}/appPriceSchedule").get("data")
+    if not schedule:
+        return {"data": []}
+    return call("GET", f"/v1/appPriceSchedules/{schedule['id']}/manualPrices", params={"limit": 1})
+
+
 class APIError(Exception):
     def __init__(self, status, body):
         super().__init__(f"HTTP {status}: {body[:800]}")
@@ -162,7 +170,7 @@ def main():
         try:
             # Every app has a schedule object, even with no price in it; only
             # a manual price means a price was actually chosen.
-            prices = call("GET", f"/v1/apps/{app_id}/appPriceSchedule/manualPrices", params={"limit": 1})
+            prices = manual_prices(app_id)
             if prices.get("data"):
                 return "already set"
         except APIError as error:
