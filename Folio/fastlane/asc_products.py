@@ -38,6 +38,14 @@ REVIEW_NOTE = (
 failures = []
 
 
+def manual_prices(app_id):
+    """The app's chosen prices; empty until a price is picked."""
+    schedule = call("GET", f"/v1/apps/{app_id}/appPriceSchedule").get("data")
+    if not schedule:
+        return {"data": []}
+    return call("GET", f"/v1/appPriceSchedules/{schedule['id']}/manualPrices", params={"limit": 1})
+
+
 class APIError(Exception):
     def __init__(self, status, body):
         super().__init__(f"HTTP {status}: {body[:800]}")
@@ -160,8 +168,10 @@ def main():
     # ---- App price: Free ---------------------------------------------------
     def app_price():
         try:
-            existing = call("GET", f"/v1/apps/{app_id}/appPriceSchedule")
-            if existing.get("data"):
+            # Every app has a schedule object, even with no price in it; only
+            # a manual price means a price was actually chosen.
+            prices = manual_prices(app_id)
+            if prices.get("data"):
                 return "already set"
         except APIError as error:
             if error.status != 404:
@@ -185,6 +195,19 @@ def main():
         })
         return "Free"
     step("app price", app_price)
+
+    # ---- Content rights: Folio shows only the user's own documents ----------
+    def content_rights():
+        app = call("GET", f"/v1/apps/{app_id}")["data"]
+        if app["attributes"].get("contentRightsDeclaration"):
+            return "already set"
+        call("PATCH", f"/v1/apps/{app_id}", {"data": {
+            "type": "apps", "id": app_id,
+            "attributes": {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"},
+        }})
+        return "no third-party content"
+
+    step("content rights", content_rights)
 
     # ---- Lifetime: non-consumable ------------------------------------------
     def lifetime():
