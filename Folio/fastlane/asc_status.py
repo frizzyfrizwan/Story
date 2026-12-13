@@ -102,7 +102,7 @@ def main():
         values = decl["attributes"]
         unanswered = [k for k, v in values.items() if v is None]
         if unanswered:
-            report("TODO", "Age rating", f"{len(unanswered)} of {len(values)} questions unanswered")
+            report("TODO", "Age rating", f"{len(unanswered)} of {len(values)} unanswered: {', '.join(sorted(unanswered))}")
         else:
             report("DONE", "Age rating", f"all answered{f', rating {rating}' if rating else ''}")
     safe("Age rating", age)
