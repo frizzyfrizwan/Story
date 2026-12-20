@@ -209,24 +209,32 @@ struct ShareReviewSheet: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
-                if model.usesAutomaticRemoval && !mayRemoveAutomatically {
-                    showPaywall = true
-                } else {
-                    model.build()
+            VStack(spacing: 8) {
+                // Always on screen, whatever the phone's size.
+                Text("Folio can miss things. You'll see the exact copy before you send it.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    if model.usesAutomaticRemoval && !mayRemoveAutomatically {
+                        showPaywall = true
+                    } else {
+                        model.build()
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(buildTitle).fontWeight(.semibold)
+                        if model.usesAutomaticRemoval && !mayRemoveAutomatically { ProBadge() }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
                 }
-            } label: {
-                HStack(spacing: 8) {
-                    Text(buildTitle).fontWeight(.semibold)
-                    if model.usesAutomaticRemoval && !mayRemoveAutomatically { ProBadge() }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("makeCopy")
             }
-            .buttonStyle(.borderedProminent)
             .padding(16)
             .background(.bar)
-            .accessibilityIdentifier("makeCopy")
         }
     }
 

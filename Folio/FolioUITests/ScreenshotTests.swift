@@ -72,7 +72,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo-open", "share"])
         XCTAssertTrue(app.navigationBars["Share or save a copy"].waitForExistence(timeout: 20))
         XCTAssertTrue(element(labelled: "0042-7781-3309", in: app).waitForExistence(timeout: 60))
-        XCTAssertTrue(element(labelled: "can miss things", in: app).exists || element(labelled: "Anyone you send this to can read", in: app).exists)
+        XCTAssertTrue(element(labelled: "can miss things", in: app).exists, "The honest caveat is on screen next to the button, on every phone")
         XCTAssertEqual(app.switches.firstMatch.value as? String, "0", "Nothing is blacked out until the person chooses it")
         snapshot("04-share", app)
 
