@@ -41,6 +41,10 @@ final class StoreKitSessionTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(100))
             await store.refreshEntitlements()
         }
+        // On iOS 26 and 27 simulators, purchases from earlier tests can
+        // arrive a moment later. Let them land before this test buys.
+        try await Task.sleep(for: .milliseconds(1500))
+        await store.refreshEntitlements()
         if store.isPro {
             throw XCTSkip("The local StoreKit session still holds an earlier purchase (\(store.entitlement)). StoreServiceTests cover this case with the scripted store.")
         }
@@ -99,6 +103,9 @@ final class StoreKitSessionTests: XCTestCase {
         defer { purchase.cancel() }
         for _ in 0..<100 where outcome == nil && session.allTransactions().isEmpty {
             try await Task.sleep(for: .milliseconds(100))
+        }
+        if store.isPro, store.entitlement != .lifetime {
+            throw XCTSkip("A purchase from an earlier test reached the store late (\(store.entitlement)). StoreServiceTests cover Ask to Buy with the scripted store.")
         }
         if outcome == .pending {
             XCTAssertTrue(store.hasPendingPurchase)
