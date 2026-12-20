@@ -40,14 +40,25 @@ struct SettingsView: View {
                             showPaywall = true
                         }
                     }
-                    Button("Restore purchases") {
+                    Button {
                         Task {
-                            await store.restore()
-                            restoreMessage = store.isPro ? "Folio Pro restored." : "No previous purchase was found."
+                            switch await store.restore() {
+                            case .restored: restoreMessage = String(localized: "Folio Pro is back on.")
+                            case .nothingFound: restoreMessage = RestoreOutcome.nothingFoundMessage(store.entitlement)
+                            case .cancelled: break
+                            case .failed(let problem): restoreMessage = problem.message
+                            }
+                        }
+                    } label: {
+                        if store.isRestoring {
+                            HStack { Text("Restoring…"); Spacer(); ProgressView() }
+                        } else {
+                            Text("Restore purchases")
                         }
                     }
-                    if store.isPro, let url = URL(string: "https://apps.apple.com/account/subscriptions") {
-                        Link("Manage subscription", destination: url)
+                    .disabled(store.isRestoring)
+                    if store.isPro, case .yearly = store.entitlement {
+                        Link("Manage subscription", destination: SupportConfig.manageSubscriptions)
                     }
                 }
 
@@ -115,6 +126,25 @@ struct SettingsView: View {
                     .padding(.vertical, 2)
                 } header: {
                     Text("Privacy")
+                }
+
+                Section {
+                    NavigationLink {
+                        FeedbackView()
+                    } label: {
+                        Label("Send feedback", systemImage: "envelope")
+                    }
+                    Link(destination: SupportConfig.writeReview) {
+                        Label("Rate Folio on the App Store", systemImage: "star")
+                    }
+                    Link(destination: SupportConfig.website) {
+                        Label("Help", systemImage: "questionmark.circle")
+                    }
+                    Link(destination: SupportConfig.privacyPolicy) {
+                        Label("Privacy policy", systemImage: "hand.raised")
+                    }
+                } header: {
+                    Text("Help and feedback")
                 }
 
                 Section {

@@ -30,7 +30,14 @@ struct DocumentCard: View {
                     .strokeBorder(Color.primary.opacity(0.08))
             )
             .overlay(alignment: .topTrailing) {
-                if record.isScanned {
+                if record.isSampleDocument {
+                    Label("Practice", systemImage: "wand.and.stars")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(.thinMaterial, in: Capsule())
+                        .padding(8)
+                } else if record.isScanned {
                     Label("Scan", systemImage: "doc.viewfinder")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 7)
@@ -58,7 +65,9 @@ struct DocumentCard: View {
             thumbnail = await library.thumbnail(for: record.id)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(record.name), \(record.summaryLine)")
+        .accessibilityLabel(record.isSampleDocument
+            ? String(localized: "\(record.name), practice form, \(record.summaryLine)")
+            : "\(record.name), \(record.summaryLine)")
         .accessibilityAddTraits(.isButton)
     }
 }

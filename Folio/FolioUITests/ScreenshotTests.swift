@@ -34,8 +34,8 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(["-demo-open"])
         XCTAssertTrue(app.buttons["Read"].waitForExistence(timeout: 15))
         XCTAssertTrue(element(labelled: "Rental application · 3 pages", in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(element(labelled: "Return this application", in: app).exists)
-        XCTAssertTrue(app.buttons["Fill it for me"].exists)
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 10), "One line with the next step")
+        XCTAssertFalse(element(labelled: "Add to Calendar", in: app).exists, "The details stay folded away until asked for")
         XCTAssertTrue(app.buttons["Ask Folio"].exists)
         snapshot("01-brief", app)
     }
@@ -43,10 +43,16 @@ final class ScreenshotTests: XCTestCase {
     func test02FillItForMe() {
         let app = launch(["-demo-open", "fill"])
         XCTAssertTrue(app.navigationBars["Fill it for me"].waitForExistence(timeout: 20))
-        XCTAssertTrue(element(labelled: "Fill ", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(element(labelled: "answers", in: app).waitForExistence(timeout: 30))
         let name = app.textFields.matching(NSPredicate(format: "value == %@", "Jane Appleseed")).firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5), "The profile name should be ready to type into the form")
         snapshot("02-fill", app)
+
+        // Further down: the landlord's line, marked and left unticked.
+        let landlord = element(labelled: "For landlord", in: app)
+        for _ in 0..<8 where !landlord.exists { app.swipeUp() }
+        XCTAssertTrue(landlord.exists, "The landlord's line is marked as someone else's")
+        snapshot("02b-fill-landlord", app)
     }
 
     func test03AskFolio() {
@@ -62,18 +68,26 @@ final class ScreenshotTests: XCTestCase {
         snapshot("03-ask", app)
     }
 
-    func test04ShareSafely() {
+    func test04ShareReview() {
         let app = launch(["-demo-open", "share"])
-        XCTAssertTrue(app.navigationBars["Share safely"].waitForExistence(timeout: 20))
-        XCTAssertTrue(element(labelled: "Account numbers", in: app).waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["Share without fixing"].exists)
+        XCTAssertTrue(app.navigationBars["Share or save a copy"].waitForExistence(timeout: 20))
+        XCTAssertTrue(element(labelled: "0042-7781-3309", in: app).waitForExistence(timeout: 60))
+        XCTAssertTrue(element(labelled: "can miss things", in: app).exists || element(labelled: "Anyone you send this to can read", in: app).exists)
+        XCTAssertEqual(app.switches.firstMatch.value as? String, "0", "Nothing is blacked out until the person chooses it")
         snapshot("04-share", app)
+
+        app.switches.firstMatch.tap()
+        app.buttons["makeCopy"].tap()
+        XCTAssertTrue(app.navigationBars["Your copy"].waitForExistence(timeout: 90))
+        XCTAssertTrue(element(labelled: "exactly what you'll send", in: app).exists)
+        XCTAssertTrue(app.buttons["shareCopy"].exists)
+        snapshot("04b-share-copy", app)
     }
 
     func test05SmartRedact() {
         let app = launch(["-demo-open", "redact"])
-        XCTAssertTrue(app.navigationBars["Smart Redact"].waitForExistence(timeout: 15))
-        XCTAssertTrue(element(labelled: "0042-7781-3309", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Black out private text"].waitForExistence(timeout: 15))
+        XCTAssertTrue(element(labelled: "0042-7781-3309", in: app).waitForExistence(timeout: 30))
         snapshot("05-redact", app)
     }
 
@@ -101,6 +115,9 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element(labelled: "Rental application", in: app).waitForExistence(timeout: 15))
         XCTAssertTrue(element(labelled: "Welcome to Folio", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Add document"].waitForExistence(timeout: 5))
+        for tile in ["homeFill", "homeScan", "homeEdit", "homeShare"] {
+            XCTAssertTrue(app.buttons[tile].exists, "\(tile) is on the home screen")
+        }
         snapshot("08-library", app)
     }
 
@@ -127,11 +144,58 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func test12Paywall() {
-        let app = launch(["-demo", "-demo-paywall"])
+        let app = launch(["-demo", "-demo-paywall", "-store-scenario", "both"])
         XCTAssertTrue(element(labelled: "Folio Pro", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(element(labelled: "$19.99", in: app).waitForExistence(timeout: 10))
+        XCTAssertTrue(element(labelled: "$29.99", in: app).exists)
+        XCTAssertTrue(app.buttons["paywallBuy"].isHittable, "The buy button is on screen without scrolling")
         XCTAssertTrue(app.buttons["Restore purchases"].exists)
+        XCTAssertFalse(element(labelled: "Most popular", in: app).exists)
         snapshot("12-paywall", app)
+    }
+
+    func test13PaywallWhenNothingIsForSale() {
+        let app = launch(["-demo", "-demo-paywall", "-store-scenario", "none"])
+        XCTAssertTrue(app.buttons["paywallRetry"].waitForExistence(timeout: 30), "A way to try again, not an endless spinner")
+        XCTAssertFalse(app.buttons["paywallBuy"].exists, "Nothing can be bought, so nothing pretends to be")
+        XCTAssertTrue(app.buttons["paywallContinueFree"].exists)
+        XCTAssertFalse(element(labelled: "$", in: app).exists, "No price for a plan that isn't on sale")
+        snapshot("13-paywall-unavailable", app)
+    }
+
+    func test14PracticeFormIsFreeFromStartToFinish() {
+        let app = launch(["-demo", "-store-scenario", "none"])
+        let sample = app.buttons["homeSample"]
+        if sample.waitForExistence(timeout: 15) {
+            sample.tap()
+        } else {
+            element(labelled: "practice form", in: app).tap()
+        }
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
+        app.buttons["Fill it for me"].tap()
+        let apply = app.buttons["fillApply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 30))
+        XCTAssertFalse(element(labelled: "PRO", in: app).exists, "No Pro badge on the practice form")
+        apply.tap()
+        // Several signatures: Folio lists them and asks first.
+        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
+        XCTAssertTrue(sign.waitForExistence(timeout: 5), "Folio asks before signing in more than one place")
+        sign.tap()
+        // The confirmation is a toast that fades, so look for it first.
+        let done = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'answers added' OR label CONTAINS 'answer added'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "Folio says how many answers it added")
+        snapshot("14-practice-filled", app)
+        XCTAssertFalse(app.navigationBars["Folio Pro"].exists, "No paywall on the practice form")
+        XCTAssertFalse(element(labelled: "14 blanks", in: app).exists, "The brief counts what's left")
+    }
+
+    func test15ChinesePracticeForm() {
+        let app = launch(["-demo-open", "fill", "-demo-zh", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
+        XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 40))
+        let name = app.textFields.matching(NSPredicate(format: "value == %@", "张三")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "Chinese labels such as 姓名 are found and filled")
+        snapshot("15-chinese-fill", app)
     }
 
     func test11TextMode() {
