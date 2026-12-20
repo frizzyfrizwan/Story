@@ -138,8 +138,15 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 15))
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        app.buttons["My details"].tap()
-        XCTAssertTrue(app.navigationBars["My details"].waitForExistence(timeout: 5))
+        // On a slow machine the Settings sheet can still be settling when the
+        // first tap lands. Tap once more if the screen didn't open.
+        let row = app.buttons["My details"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        if !app.navigationBars["My details"].waitForExistence(timeout: 15), row.exists, row.isHittable {
+            row.tap()
+        }
+        XCTAssertTrue(app.navigationBars["My details"].waitForExistence(timeout: 15))
         snapshot("10-my-details", app)
     }
 

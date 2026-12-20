@@ -146,10 +146,13 @@ final class StoreKitSessionTests: XCTestCase {
         if case .loaded = store.loadState {
             throw XCTSkip("This local StoreKit session loaded the products despite the simulated error. StoreServiceTests cover failure and retry with the scripted store.")
         }
-        // The local session reports its simulated network error as an
-        // internal StoreKit error, so only "failed, with a way to retry" can be
-        // checked here. StoreServiceTests check the offline wording.
-        guard case .failed = store.loadState else { return XCTFail("\(store.loadState)") }
+        // Depending on the iOS version, the local session reports its simulated
+        // network error as an internal StoreKit error or as an empty answer.
+        // Both screens offer Try again; StoreServiceTests check the wording.
+        switch store.loadState {
+        case .failed, .empty: break
+        default: return XCTFail("\(store.loadState)")
+        }
         XCTAssertTrue(store.plans.isEmpty)
         try await session.setSimulatedError(nil, forAPI: .loadProducts)
         await store.loadPlans()
