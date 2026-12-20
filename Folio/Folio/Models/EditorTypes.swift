@@ -10,10 +10,10 @@ enum EditorMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .read: return "Read"
-        case .markup: return "Mark"
-        case .text: return "Text"
-        case .sign: return "Sign"
+        case .read: return String(localized: "Read")
+        case .markup: return String(localized: "Mark")
+        case .text: return String(localized: "Text")
+        case .sign: return String(localized: "Sign")
         }
     }
 
@@ -28,10 +28,10 @@ enum EditorMode: String, CaseIterable, Identifiable {
 
     var hint: String {
         switch self {
-        case .read: return "Scroll, pinch to zoom, long-press to select text."
-        case .markup: return "Draw with one finger. Scroll with two."
-        case .text: return "Tap any line of text to retype it, or tap empty space to add text."
-        case .sign: return "Drag your signature into place, pinch to resize, then tap Place."
+        case .read: return String(localized: "Scroll, pinch to zoom, long-press to select text.")
+        case .markup: return String(localized: "Draw with one finger. Scroll with two.")
+        case .text: return String(localized: "Tap any line of text to retype it, or tap empty space to add text.")
+        case .sign: return String(localized: "Drag your signature into place, pinch to resize, then tap Place.")
         }
     }
 }
@@ -43,9 +43,9 @@ enum MarkupTool: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .pen: return "Pen"
-        case .highlighter: return "Highlighter"
-        case .eraser: return "Eraser"
+        case .pen: return String(localized: "Pen")
+        case .highlighter: return String(localized: "Highlighter")
+        case .eraser: return String(localized: "Eraser")
         }
     }
 
@@ -66,19 +66,19 @@ struct InkColor: Identifiable, Hashable {
     var color: Color { Color(uiColor: uiColor) }
 
     static let pens: [InkColor] = [
-        InkColor(id: "ink", name: "Ink", uiColor: UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1)),
-        InkColor(id: "blue", name: "Blue", uiColor: UIColor(red: 0.15, green: 0.39, blue: 0.92, alpha: 1)),
-        InkColor(id: "red", name: "Red", uiColor: UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 1)),
-        InkColor(id: "green", name: "Green", uiColor: UIColor(red: 0.09, green: 0.64, blue: 0.29, alpha: 1)),
-        InkColor(id: "orange", name: "Orange", uiColor: UIColor(red: 0.96, green: 0.55, blue: 0.05, alpha: 1)),
-        InkColor(id: "purple", name: "Purple", uiColor: UIColor(red: 0.49, green: 0.23, blue: 0.93, alpha: 1)),
+        InkColor(id: "ink", name: String(localized: "Ink"), uiColor: UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1)),
+        InkColor(id: "blue", name: String(localized: "Blue"), uiColor: UIColor(red: 0.15, green: 0.39, blue: 0.92, alpha: 1)),
+        InkColor(id: "red", name: String(localized: "Red"), uiColor: UIColor(red: 0.86, green: 0.15, blue: 0.15, alpha: 1)),
+        InkColor(id: "green", name: String(localized: "Green"), uiColor: UIColor(red: 0.09, green: 0.64, blue: 0.29, alpha: 1)),
+        InkColor(id: "orange", name: String(localized: "Orange"), uiColor: UIColor(red: 0.96, green: 0.55, blue: 0.05, alpha: 1)),
+        InkColor(id: "purple", name: String(localized: "Purple"), uiColor: UIColor(red: 0.49, green: 0.23, blue: 0.93, alpha: 1)),
     ]
 
     static let highlighters: [InkColor] = [
-        InkColor(id: "hl-yellow", name: "Yellow", uiColor: UIColor(red: 1.0, green: 0.88, blue: 0.0, alpha: 0.40)),
-        InkColor(id: "hl-green", name: "Green", uiColor: UIColor(red: 0.30, green: 0.90, blue: 0.40, alpha: 0.40)),
-        InkColor(id: "hl-pink", name: "Pink", uiColor: UIColor(red: 1.0, green: 0.40, blue: 0.70, alpha: 0.40)),
-        InkColor(id: "hl-blue", name: "Blue", uiColor: UIColor(red: 0.30, green: 0.65, blue: 1.0, alpha: 0.40)),
+        InkColor(id: "hl-yellow", name: String(localized: "Yellow"), uiColor: UIColor(red: 1.0, green: 0.88, blue: 0.0, alpha: 0.40)),
+        InkColor(id: "hl-green", name: String(localized: "Green"), uiColor: UIColor(red: 0.30, green: 0.90, blue: 0.40, alpha: 0.40)),
+        InkColor(id: "hl-pink", name: String(localized: "Pink"), uiColor: UIColor(red: 1.0, green: 0.40, blue: 0.70, alpha: 0.40)),
+        InkColor(id: "hl-blue", name: String(localized: "Blue"), uiColor: UIColor(red: 0.30, green: 0.65, blue: 1.0, alpha: 0.40)),
     ]
 }
 
@@ -133,7 +133,6 @@ enum EditorSheet: String, Identifiable {
     case smartRedact
     case info
     case fillForm
-    case shareSafely
     case askFolio
 
     var id: String { rawValue }

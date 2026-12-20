@@ -44,7 +44,9 @@ final class RedactionFinderTests: XCTestCase {
             XCTAssertEqual(candidate.pageIndex, 0)
             XCTAssertGreaterThan(candidate.bounds.width, 0)
             XCTAssertGreaterThan(candidate.bounds.height, 0)
-            XCTAssertTrue(candidate.isSelected)
+            // Contact details are listed; numbers that could be misused,
+            // and words the person asked for, start chosen.
+            XCTAssertEqual(candidate.isSelected, candidate.kind.isHighRisk || candidate.kind == .custom, "\(candidate.kind)")
         }
     }
 

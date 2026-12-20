@@ -3,7 +3,8 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The home screen: every document, newest first, with one button to add more.
+/// The home screen: the four jobs people come with, forms left half done,
+/// then every document, newest first.
 struct LibraryView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(Router.self) private var router
@@ -19,10 +20,14 @@ struct LibraryView: View {
     @State private var renaming: DocumentRecord?
     @State private var renameText = ""
     @State private var deleting: DocumentRecord?
-    @State private var shareItem: ShareItem?
+    @State private var shareSource: ShareSource?
     @State private var isImporting = false
     @State private var lockedFile: LockedFile?
     @State private var password = ""
+    /// What the next picked file is for.
+    @State private var importIntent: ImportIntent = .open
+
+    enum ImportIntent { case open, fill, share }
 
     struct LockedFile: Identifiable {
         let id = UUID()
@@ -37,29 +42,62 @@ struct LibraryView: View {
     }
 
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
+    private let actionColumns = [GridItem(.adaptive(minimum: 158), spacing: 12)]
+
+    private var unfinished: [DocumentRecord] {
+        library.documents
+            .filter { ($0.pendingBlanks ?? 0) > 0 && !$0.isSampleDocument }
+            .sorted { $0.modifiedAt > $1.modifiedAt }
+            .prefix(3)
+            .map { $0 }
+    }
 
     var body: some View {
         @Bindable var settings = settings
         let documents = library.sorted(by: settings.librarySort, query: query)
 
         ScrollView {
-            if library.documents.isEmpty {
-                emptyState
-            } else if documents.isEmpty {
-                ContentUnavailableView.search(text: query)
-                    .padding(.top, 60)
-            } else {
-                LazyVGrid(columns: columns, spacing: 18) {
-                    ForEach(documents) { record in
-                        DocumentCard(record: record)
-                            .onTapGesture { open(record) }
-                            .contextMenu { documentMenu(record) }
+            VStack(alignment: .leading, spacing: 26) {
+                if query.isEmpty {
+                    actions
+                    if !library.documents.contains(where: \.isSampleDocument) {
+                        sampleCard
+                    }
+                    if !unfinished.isEmpty {
+                        unfinishedSection
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 110)
+                if !library.documents.isEmpty {
+                    if documents.isEmpty {
+                        ContentUnavailableView.search(text: query)
+                            .padding(.top, 40)
+                    } else {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if query.isEmpty {
+                                Text("Your documents")
+                                    .font(.title3.weight(.semibold))
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                            LazyVGrid(columns: columns, spacing: 18) {
+                                ForEach(documents) { record in
+                                    DocumentCard(record: record)
+                                        .onTapGesture { open(record) }
+                                        .contextMenu { documentMenu(record) }
+                                }
+                            }
+                        }
+                    }
+                } else if query.isEmpty {
+                    Label("Everything you add stays on this iPhone. No account, no uploads.", systemImage: "lock")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 110)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
         .background(FolioTheme.canvas)
         .navigationTitle("Folio")
@@ -90,13 +128,15 @@ struct LibraryView: View {
         }
         .overlay {
             if isImporting {
-                BusyOverlay(message: "Importing…", progress: nil)
+                BusyOverlay(message: String(localized: "Importing…"), progress: nil)
             }
         }
         .toast($toast)
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.pdf], allowsMultipleSelection: importIntent == .open) { result in
+            let intent = importIntent
+            importIntent = .open
             if case .success(let urls) = result {
-                Task { await importFiles(urls) }
+                Task { await importFiles(urls, intent: intent) }
             }
         }
         .fullScreenCover(isPresented: $showScanner) {
@@ -119,8 +159,8 @@ struct LibraryView: View {
                 Task { await create(document, name: name, isScanned: draft.isScan) }
             }
         }
-        .sheet(item: $shareItem) { item in
-            ShareSheet(items: [item.url])
+        .sheet(item: $shareSource) { source in
+            ShareReviewSheet(source: source)
         }
         .alert("Password required", isPresented: Binding(
             get: { lockedFile != nil },
@@ -166,13 +206,13 @@ struct LibraryView: View {
 
     private var addButton: some View {
         Menu {
-            Button("Import PDF", systemImage: "folder") { showImporter = true }
+            Button("Import PDF", systemImage: "folder") { pick(.open) }
             if DocumentScannerView.isSupported {
                 Button("Scan document", systemImage: "doc.viewfinder") { showScanner = true }
             }
             Button("From Photos", systemImage: "photo.on.rectangle") { showPhotos = true }
             Button("Blank document", systemImage: "doc") {
-                Task { await create(PDFService.blankDocument(), name: "Untitled", isScanned: false) }
+                Task { await create(PDFService.blankDocument(), name: String(localized: "Untitled"), isScanned: false) }
             }
         } label: {
             Image(systemName: "plus")
@@ -187,54 +227,77 @@ struct LibraryView: View {
         .padding(.bottom, 20)
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 28) {
-            VStack(spacing: 10) {
-                Image(systemName: "doc.richtext")
-                    .font(.system(size: 54, weight: .light))
-                    .foregroundStyle(Color.accentColor)
-                Text("Your documents live here")
-                    .font(.title2.weight(.semibold))
-                Text("Import a PDF, scan some paper, or start from a blank page. Everything stays on your device.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-            }
+    // MARK: Home
 
-            VStack(spacing: 12) {
-                bigAction("Import a PDF", detail: "From Files, Mail or AirDrop", symbol: "folder") { showImporter = true }
-                if DocumentScannerView.isSupported {
-                    bigAction("Scan paper", detail: "Auto-crop, straighten, OCR with Pro", symbol: "doc.viewfinder") { showScanner = true }
+    private var actions: some View {
+        LazyVGrid(columns: actionColumns, spacing: 12) {
+            tile(String(localized: "Fill & sign"), detail: String(localized: "Folio fills in your details"), symbol: "signature", id: "homeFill") {
+                pick(.fill)
+            }
+            if DocumentScannerView.isSupported {
+                tile(String(localized: "Scan paper"), detail: String(localized: "A clean PDF from your camera"), symbol: "doc.viewfinder", id: "homeScan") {
+                    showScanner = true
                 }
-                bigAction("Photos to PDF", detail: "Pick images from your library", symbol: "photo.on.rectangle") { showPhotos = true }
-                bigAction("Try a sample form", detail: "See Fill it for me in action", symbol: "wand.and.stars") {
-                    Task { await create(DemoSeeder.makeSampleForm(), name: "Sample rental application", isScanned: false) }
+            } else {
+                tile(String(localized: "Photos to PDF"), detail: String(localized: "Pick pictures of paper"), symbol: "photo.on.rectangle", id: "homeScan") {
+                    showPhotos = true
                 }
             }
-            .frame(maxWidth: 420)
+            tile(String(localized: "Edit a PDF"), detail: String(localized: "Retype, mark up, sort pages"), symbol: "pencil.and.outline", id: "homeEdit") {
+                pick(.open)
+            }
+            tile(String(localized: "Protect & share"), detail: String(localized: "Check it before you send it"), symbol: "lock.doc", id: "homeShare") {
+                pick(.share)
+            }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 60)
-        .padding(.bottom, 120)
     }
 
-    private func bigAction(_ title: String, detail: String, symbol: String, action: @escaping () -> Void) -> some View {
+    private func tile(_ title: String, detail: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: symbol)
                     .font(.title2)
-                    .frame(width: 44, height: 44)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .foregroundStyle(Color.accentColor)
+                    .frame(width: 40, height: 40)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
                     Text(detail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .background(FolioTheme.paper, in: RoundedRectangle(cornerRadius: FolioTheme.cardRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
+    private var sampleCard: some View {
+        Button {
+            Task { await createSample() }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "wand.and.stars")
+                    .font(.title2)
+                    .foregroundStyle(.white)
+                    .frame(width: 46, height: 46)
+                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Try it on a practice form")
+                        .font(.body.weight(.semibold))
+                    Text("Watch Folio fill, sign and check a form with made-up details. Everything is free on it.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
@@ -244,6 +307,50 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("homeSample")
+    }
+
+    private var unfinishedSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Not finished")
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            ForEach(unfinished) { record in
+                Button {
+                    Haptics.tap()
+                    router.openEditor(record.id, intent: .fill)
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "text.badge.checkmark")
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(record.name)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            let left = record.pendingBlanks ?? 0
+                            Text(left == 1 ? String(localized: "1 blank left") : String(localized: "\(left) blanks left"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("Continue")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(12)
+                    .background(FolioTheme.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.primary)
+            }
+        }
+    }
+
+    private func pick(_ intent: ImportIntent) {
+        importIntent = intent
+        showImporter = true
     }
 
     @ViewBuilder
@@ -257,18 +364,14 @@ struct LibraryView: View {
             Task {
                 do {
                     _ = try await library.duplicate(record.id)
-                    toast = .success("Duplicated")
+                    toast = .success(String(localized: "Duplicated"))
                 } catch {
                     toast = .error(error.localizedDescription)
                 }
             }
         }
-        Button("Share", systemImage: "square.and.arrow.up") {
-            do {
-                shareItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
-            } catch {
-                toast = .error(error.localizedDescription)
-            }
+        Button("Share or save a copy", systemImage: "square.and.arrow.up") {
+            shareSource = library.shareSource(for: record)
         }
         Divider()
         Button("Delete", systemImage: "trash", role: .destructive) { deleting = record }
@@ -281,7 +384,7 @@ struct LibraryView: View {
         router.openEditor(record.id)
     }
 
-    private func importFiles(_ urls: [URL]) async {
+    private func importFiles(_ urls: [URL], intent: ImportIntent = .open) async {
         isImporting = true
         defer { isImporting = false }
         var imported: [DocumentRecord] = []
@@ -299,9 +402,13 @@ struct LibraryView: View {
             toast = .error(failure)
         }
         if imported.count == 1, failures.isEmpty, let record = imported.first {
-            open(record)
+            switch intent {
+            case .open: open(record)
+            case .fill: router.openEditor(record.id, intent: .fill)
+            case .share: shareSource = library.shareSource(for: record)
+            }
         } else if imported.count > 1 {
-            toast = .success("\(imported.count) documents imported")
+            toast = .success(String(localized: "\(imported.count) documents imported"))
         }
     }
 
@@ -312,7 +419,7 @@ struct LibraryView: View {
             let record = try await library.importFile(at: url, password: password)
             open(record)
         } catch LibraryStore.LibraryError.wrongPassword {
-            toast = .error("That password didn't work. Try again.")
+            toast = .error(String(localized: "That password didn't work. Try again."))
             lockedFile = LockedFile(url: url)
         } catch {
             toast = .error(error.localizedDescription)
@@ -328,10 +435,20 @@ struct LibraryView: View {
         }
         photoItems = []
         guard !images.isEmpty else {
-            toast = .error("Those photos couldn't be loaded.")
+            toast = .error(String(localized: "Those photos couldn't be loaded."))
             return
         }
         scanDraft = ScanDraft(images: images, suggestedName: ScanPipeline.suggestedName(prefix: "Photos"), isScan: false)
+    }
+
+    private func createSample() async {
+        do {
+            let record = try await library.add(document: SampleForm.make(), name: SampleForm.name(), isScanned: false, isSample: true)
+            Haptics.success()
+            open(record)
+        } catch {
+            toast = .error(error.localizedDescription)
+        }
     }
 
     private func create(_ document: PDFDocument, name: String, isScanned: Bool) async {

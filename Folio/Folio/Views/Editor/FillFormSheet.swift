@@ -1,30 +1,61 @@
+import PDFKit
 import SwiftUI
 
-/// "Fill it for me": every blank Folio found, with the value it will type.
-/// Nothing is written until the user taps Fill.
+/// "Fill it for me": every blank Folio found, with the value it will type,
+/// shown as a list or on the page itself. Nothing is written until the person
+/// taps the button at the bottom, and other people's lines stay empty.
 struct FillFormSheet: View {
     let model: EditorViewModel
 
     @Environment(MeProfileStore.self) private var me
     @Environment(SignatureStore.self) private var signatures
+    @Environment(StoreService.self) private var store
     @Environment(\.dismiss) private var dismiss
 
     @State private var items: [EditorViewModel.FillItem] = []
+    @State private var unreadPages: [Int] = []
     @State private var isLoading = true
     @State private var showProfile = false
     @State private var showSignaturePad = false
+    @State private var showPaywall = false
+    @State private var confirmMarks = false
+    @State private var onPage = false
+    @State private var showAnswers = true
+    @State private var editing: UUID?
+    @State private var applied = false
 
-    private var pages: [Int] {
-        Array(Set(items.map(\.spot.pageIndex))).sorted()
+    private var spots: [FormFieldSpot] { items.map(\.spot) }
+
+    /// On the practice form, made-up details stand in until the person adds
+    /// their own. They are never saved.
+    private var usesSampleDetails: Bool { model.record.isSampleDocument && me.profile.isEmpty }
+    private var profile: MeProfile {
+        usesSampleDetails ? SampleForm.profile(model.record.name.containsChinese ? .chinese : .english) : me.profile
+    }
+    private var roles: FormRoles { FormRoles(spots: spots, me: model.formParty) }
+
+    private var shown: [Int] {
+        switch model.fillFocus {
+        case .everything: return Array(items.indices)
+        case .marks(let field, let pages):
+            return items.indices.filter { items[$0].spot.field == field && (pages.isEmpty || pages.contains(items[$0].spot.pageIndex)) }
+        }
     }
 
-    private var chosenCount: Int {
-        items.filter { item in
+    private var pages: [Int] { Array(Set(shown.map { items[$0].spot.pageIndex })).sorted() }
+
+    private var chosen: [EditorViewModel.FillItem] {
+        shown.map { items[$0] }.filter { item in
             guard item.isOn else { return false }
             if item.spot.field.isMark { return markImage(for: item.spot.field) != nil }
             return !item.value.trimmed.isEmpty
-        }.count
+        }
     }
+
+    private var chosenMarks: [EditorViewModel.FillItem] { chosen.filter(\.spot.field.isMark) }
+
+    /// The practice form is free from start to finish.
+    private var mayFill: Bool { store.isPro || model.record.isSampleDocument || FeatureOptions.mayFillFreely(model.record) }
 
     var body: some View {
         NavigationStack {
@@ -37,17 +68,21 @@ struct FillFormSheet: View {
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if items.isEmpty {
+                } else if shown.isEmpty {
                     ContentUnavailableView {
                         Label("No blanks found", systemImage: "text.badge.xmark")
                     } description: {
-                        Text("Folio looks for labels like Name, Date and Signature. To type anywhere, use Text in the dock.")
+                        Text(unreadPages.isEmpty
+                             ? "Folio looks for labels like Name, Date and Signature. To type anywhere, use Text in the dock."
+                             : "Some pages couldn't be read. To type anywhere, use Text in the dock.")
                     }
+                } else if onPage {
+                    FillPagePreview(model: model, items: $items, indices: shown, showAnswers: showAnswers, markImage: markImage, editing: $editing)
                 } else {
                     list
                 }
             }
-            .navigationTitle("Fill it for me")
+            .navigationTitle(model.fillFocus == .everything ? "Fill it for me" : "Check where to sign")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -61,22 +96,19 @@ struct FillFormSheet: View {
                     }
                     .accessibilityLabel("My details")
                 }
+                if !shown.isEmpty {
+                    ToolbarItem(placement: .principal) {
+                        Picker("View", selection: $onPage) {
+                            Text("List").tag(false)
+                            Text("On the page").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 240)
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom) {
-                if !items.isEmpty {
-                    Button {
-                        fill()
-                    } label: {
-                        Text(chosenCount == 1 ? "Fill 1 blank" : "Fill \(chosenCount) blanks")
-                            .fontWeight(.semibold)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(chosenCount == 0)
-                    .padding(16)
-                    .background(.bar)
-                }
+                if !shown.isEmpty { bottomBar }
             }
             .sheet(isPresented: $showProfile, onDismiss: refreshValues) {
                 NavigationStack { MeProfileView() }
@@ -86,14 +118,112 @@ struct FillFormSheet: View {
                     _ = try? signatures.add(image: image, label: label)
                 }
             }
+            .sheet(isPresented: $showPaywall) {
+                PaywallView(feature: .fillForMe)
+            }
+            .sheet(item: Binding(get: { editing.map(EditTarget.init) }, set: { editing = $0?.id })) { target in
+                if let index = items.firstIndex(where: { $0.id == target.id }) {
+                    FillItemEditor(item: $items[index], markImage: markImage(for: items[index].spot.field))
+                }
+            }
+            .confirmationDialog(marksQuestion, isPresented: $confirmMarks, titleVisibility: .visible) {
+                Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
+            } message: {
+                Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
+            }
             .task { await load() }
+            .onDisappear {
+                if !applied { model.dropHeldSteps() }
+            }
         }
         .presentationDragIndicator(.visible)
     }
 
+    private struct EditTarget: Identifiable { let id: UUID }
+
+    private var marksQuestion: String {
+        chosenMarks.count == 1 ? String(localized: "Sign here?") : String(localized: "Sign in \(chosenMarks.count) places?")
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 6) {
+            if onPage {
+                Toggle("Show the answers", isOn: $showAnswers)
+                    .font(.subheadline)
+            }
+            Button {
+                if !mayFill {
+                    showPaywall = true
+                } else if chosenMarks.count > 1 {
+                    confirmMarks = true
+                } else {
+                    fill()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(chosen.count == 1 ? "Add 1 answer" : "Add \(chosen.count) answers").fontWeight(.semibold)
+                    if !mayFill { ProBadge() }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(chosen.isEmpty)
+            .accessibilityIdentifier("fillApply")
+            Text(statusLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(16)
+        .background(.bar)
+    }
+
+    private var statusLine: String {
+        let mine = shown.filter { items[$0].owner == .mine }
+        let empty = mine.filter { index in
+            let item = items[index]
+            return !chosen.contains { $0.id == item.id }
+        }.count
+        let others = shown.filter { items[$0].owner == .someoneElse }.count
+        let unsure = shown.filter { items[$0].owner == .unsure && !items[$0].isOn }.count
+        var parts: [String] = []
+        if empty > 0 { parts.append(empty == 1 ? String(localized: "1 of yours stays blank") : String(localized: "\(empty) of yours stay blank")) }
+        if unsure > 0 { parts.append(String(localized: "\(unsure) unclear")) }
+        if others > 0 { parts.append(String(localized: "\(others) for someone else")) }
+        return parts.isEmpty ? String(localized: "You can undo this.") : parts.joined(separator: " · ")
+    }
+
+    // MARK: List
+
     private var list: some View {
         List {
-            if me.profile.isEmpty {
+            if roles.needsChoice || roles.choices.count > 1 {
+                Section {
+                    Picker("Filling in as", selection: Binding(
+                        get: { model.formParty },
+                        set: { party in
+                            model.formParty = party
+                            regroup()
+                        }
+                    )) {
+                        Text(roles.needsChoice ? String(localized: "Choose…") : String(localized: "Worked out by Folio")).tag(FormParty?.none)
+                        ForEach(roles.choices) { party in
+                            Text(party.title).tag(Optional(party))
+                        }
+                    }
+                } footer: {
+                    Text(roles.needsChoice
+                         ? "This form has lines for more than one person. Say which you are, and Folio keeps to your lines."
+                         : "Folio keeps your details and signature off other people's lines.")
+                }
+            }
+            if usesSampleDetails {
+                Section {
+                    Label("This practice form uses made-up details. Add your own in My details whenever you like.", systemImage: "theatermasks")
+                        .font(.footnote)
+                }
+            } else if me.profile.isEmpty {
                 Section {
                     Button {
                         showProfile = true
@@ -104,9 +234,15 @@ struct FillFormSheet: View {
                     Text("Your name, email, phone and address stay on this phone. Folio types them into forms for you.")
                 }
             }
+            if !unreadPages.isEmpty {
+                Section {
+                    Label(unreadLine, systemImage: "eye.trianglebadge.exclamationmark")
+                        .font(.footnote)
+                }
+            }
             ForEach(pages, id: \.self) { page in
                 Section("Page \(page + 1)") {
-                    ForEach(items.indices.filter { items[$0].spot.pageIndex == page }, id: \.self) { index in
+                    ForEach(shown.filter { items[$0].spot.pageIndex == page }, id: \.self) { index in
                         row($items[index])
                     }
                 }
@@ -114,9 +250,16 @@ struct FillFormSheet: View {
             Section {
                 EmptyView()
             } footer: {
-                Text("Check each value. Everything Folio adds can be undone, and your original file is kept.")
+                Text("Check each answer. Everything Folio adds can be undone, and your original file is kept.")
             }
         }
+    }
+
+    private var unreadLine: String {
+        let list = unreadPages.map { String($0 + 1) }.formatted(.list(type: .and))
+        return unreadPages.count == 1
+            ? String(localized: "Page \(list) couldn't be read, so its blanks aren't listed.")
+            : String(localized: "Pages \(list) couldn't be read, so their blanks aren't listed.")
     }
 
     @ViewBuilder
@@ -132,13 +275,22 @@ struct FillFormSheet: View {
                     .foregroundStyle(item.wrappedValue.isOn ? Color.accentColor : Color.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.wrappedValue.isOn ? "Will fill \(item.wrappedValue.spot.label)" : "Skip \(item.wrappedValue.spot.label)")
+            .accessibilityLabel(item.wrappedValue.isOn ? "Will fill \(item.wrappedValue.spot.label)" : "Leave \(item.wrappedValue.spot.label) blank")
 
             VStack(alignment: .leading, spacing: 4) {
-                Label(item.wrappedValue.spot.label, systemImage: field.symbol)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Label(item.wrappedValue.spot.label, systemImage: field.symbol)
+                        .lineLimit(1)
+                    if let note = ownerNote(item.wrappedValue) {
+                        Text(note)
+                            .font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(FolioTheme.subtle, in: Capsule())
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
                 if field.isMark {
                     if let image = markImage(for: field) {
                         Image(uiImage: image)
@@ -146,6 +298,7 @@ struct FillFormSheet: View {
                             .scaledToFit()
                             .frame(height: field == .initials ? 26 : 34, alignment: .leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(field == .initials ? "Your initials" : "Your signature")
                     } else {
                         Button(field == .initials ? "Add your name to make initials" : "Create your signature") {
                             if field == .initials { showProfile = true } else { showSignaturePad = true }
@@ -157,8 +310,8 @@ struct FillFormSheet: View {
                         .font(.body)
                         .textInputAutocapitalization(field == .email ? .never : .words)
                         .keyboardType(field == .email ? .emailAddress : (field == .phone ? .phonePad : .default))
-                        .onChange(of: item.wrappedValue.value) { _, newValue in
-                            if !newValue.trimmed.isEmpty { item.wrappedValue.isOn = true }
+                        .onChange(of: item.wrappedValue.value) { old, newValue in
+                            if old.trimmed.isEmpty, !newValue.trimmed.isEmpty { item.wrappedValue.isOn = true }
                         }
                 }
             }
@@ -166,37 +319,208 @@ struct FillFormSheet: View {
         .padding(.vertical, 2)
     }
 
-    private func markImage(for field: ProfileField) -> UIImage? {
-        field == .initials ? me.initialsImage(from: signatures) : me.signatureImage(from: signatures)
+    private func ownerNote(_ item: EditorViewModel.FillItem) -> String? {
+        switch item.owner {
+        case .mine: return nil
+        case .unsure: return String(localized: "Whose line?")
+        case .someoneElse: return item.spot.party.map { String(localized: "For \($0.title.lowercased())") } ?? String(localized: "Someone else's")
+        }
     }
 
+    func markImage(for field: ProfileField) -> UIImage? {
+        let mine = field == .initials ? me.initialsImage(from: signatures) : me.signatureImage(from: signatures)
+        guard mine == nil, model.record.isSampleDocument else { return mine }
+        let sample = SampleForm.profile(model.record.name.containsChinese ? .chinese : .english)
+        let text = field == .initials ? sample.initials : sample.fullName
+        return SignaturePadView.renderTyped(text)?.trimmedToOpaqueBounds()
+    }
+
+    // MARK: Actions
+
     private func load() async {
-        let spots = await model.detectFormFields()
-        items = EditorViewModel.fillItems(for: spots, profile: me.profile)
+        let scan = await model.scanForm()
+        unreadPages = scan.unreadPages
+        items = EditorViewModel.fillItems(for: scan.spots, profile: profile, me: model.formParty)
         isLoading = false
     }
 
-    /// After the user adds their details, fill in the blanks that were empty.
+    /// Who's who changed: work out every line's owner again, keeping typing.
+    private func regroup() {
+        let fresh = EditorViewModel.fillItems(for: spots, profile: profile, me: model.formParty)
+        items = zip(items, fresh).map { old, new in
+            var item = new
+            if !old.value.trimmed.isEmpty, old.value != new.value { item.value = old.value }
+            return item
+        }
+    }
+
+    /// After the person adds their details, fill in the blanks that were empty.
     private func refreshValues() {
+        let fresh = EditorViewModel.fillItems(for: spots, profile: profile, me: model.formParty)
         for index in items.indices where items[index].value.trimmed.isEmpty && !items[index].spot.field.isMark {
-            let value = me.profile.value(for: items[index].spot.field)
-            items[index].value = value
-            if !value.isEmpty, !items[index].spot.isLikelyForSomeoneElse { items[index].isOn = true }
+            items[index].value = fresh[index].value
+            items[index].isOn = fresh[index].isOn
         }
     }
 
     private func fill() {
         let count = model.applyFill(
-            items,
-            signature: me.signatureImage(from: signatures),
-            initials: me.initialsImage(from: signatures)
+            chosen,
+            signature: markImage(for: .signature),
+            initials: markImage(for: .initials)
         )
+        guard count > 0 else { return }
+        applied = true
+        FeatureOptions.noteFilled(model.record, isPro: store.isPro)
+        let summary = model.fillSummary
         dismiss()
-        if count > 0 {
-            model.toast = .success(count == 1 ? "1 blank filled. Undo anytime." : "\(count) blanks filled. Undo anytime.")
-            Haptics.success()
-            Task { await model.refreshBriefCounts() }
+        var message = count == 1 ? String(localized: "1 answer added") : String(localized: "\(count) answers added")
+        if let left = summary?.stillBlank.count, left > 0 {
+            message += " · " + (left == 1 ? String(localized: "1 still blank") : String(localized: "\(left) still blank"))
         }
+        model.toast = .success(message)
+        Haptics.success()
+        Task { await model.refreshBriefCounts() }
+        model.resumeHeldSteps()
+    }
+}
+
+/// The answers drawn where they will go, page by page. Tap one to change it.
+struct FillPagePreview: View {
+    let model: EditorViewModel
+    @Binding var items: [EditorViewModel.FillItem]
+    let indices: [Int]
+    let showAnswers: Bool
+    let markImage: (ProfileField) -> UIImage?
+    @Binding var editing: UUID?
+
+    @State private var images: [Int: UIImage] = [:]
+
+    private var pages: [Int] { Array(Set(indices.map { items[$0].spot.pageIndex })).sorted() }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 18) {
+                ForEach(pages, id: \.self) { page in
+                    pageView(page)
+                }
+            }
+            .padding(16)
+        }
+        .background(FolioTheme.canvas)
+    }
+
+    private func pageView(_ page: Int) -> some View {
+        let size = model.document.page(at: page)?.displaySize ?? PDFService.letterSize
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Page \(page + 1)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            GeometryReader { proxy in
+                let scale = proxy.size.width / max(size.width, 1)
+                ZStack(alignment: .topLeading) {
+                    if let image = images[page] {
+                        Image(uiImage: image).resizable()
+                    } else {
+                        Color.white.overlay(ProgressView())
+                    }
+                    ForEach(indices.filter { items[$0].spot.pageIndex == page }, id: \.self) { index in
+                        overlay(index, scale: scale, pageHeight: size.height)
+                    }
+                }
+            }
+            .aspectRatio(size.width / max(size.height, 1), contentMode: .fit)
+            .background(Color.white)
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+            .task { await render(page) }
+        }
+    }
+
+    @ViewBuilder
+    private func overlay(_ index: Int, scale: CGFloat, pageHeight: CGFloat) -> some View {
+        let item = items[index]
+        let rect = item.spot.rect
+        let frame = CGRect(x: rect.minX * scale, y: (pageHeight - rect.maxY) * scale, width: max(rect.width * scale, 24), height: max(rect.height * scale, 14))
+        let color: Color = item.isOn ? .accentColor : (item.owner == .mine ? .orange : .gray)
+        Button {
+            editing = item.id
+        } label: {
+            ZStack(alignment: .bottomLeading) {
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
+                    .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                if showAnswers, item.isOn {
+                    if item.spot.field.isMark, let image = markImage(item.spot.field) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(height: frame.height * 1.4)
+                    } else {
+                        Text(item.value)
+                            .font(.system(size: max(5, min(rect.height * 0.82, 13) * scale)))
+                            .foregroundStyle(Color(uiColor: FormFiller.inkColor))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .padding(.leading, 2)
+                    }
+                }
+            }
+            .frame(width: frame.width, height: frame.height)
+        }
+        .buttonStyle(.plain)
+        .offset(x: frame.minX, y: frame.minY)
+        .accessibilityLabel(accessibilityText(item))
+        .accessibilityHint("Double-tap to change it")
+    }
+
+    private func accessibilityText(_ item: EditorViewModel.FillItem) -> String {
+        if item.isOn {
+            return item.spot.field.isMark
+                ? String(localized: "\(item.spot.label), will be signed")
+                : String(localized: "\(item.spot.label), will be filled with \(item.value)")
+        }
+        return String(localized: "\(item.spot.label), stays blank")
+    }
+
+    private func render(_ index: Int) async {
+        guard images[index] == nil, let page = model.document.page(at: index) else { return }
+        let image = await Task.detached(priority: .userInitiated) { PDFService.render(page: page, scale: 1.5) }.value
+        images[index] = image
+    }
+}
+
+/// Change one answer, or leave its blank empty.
+struct FillItemEditor: View {
+    @Binding var item: EditorViewModel.FillItem
+    let markImage: UIImage?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Fill this in", isOn: $item.isOn)
+                    if item.spot.field.isMark {
+                        if let markImage {
+                            Image(uiImage: markImage).resizable().scaledToFit().frame(height: 40)
+                        }
+                    } else {
+                        TextField(item.spot.field.title, text: $item.value)
+                    }
+                } header: {
+                    Text("\(item.spot.label) · page \(item.spot.pageIndex + 1)")
+                } footer: {
+                    switch item.owner {
+                    case .mine: EmptyView()
+                    case .unsure: Text("Folio can't tell whose line this is. Only fill it if it's yours.")
+                    case .someoneElse: Text("This looks like someone else's line.")
+                    }
+                }
+            }
+            .navigationTitle("Answer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 

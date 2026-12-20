@@ -18,7 +18,7 @@ struct DocumentInfoSheet: View {
                         Text(model.hasPagesWithoutText ? "Some pages are image-only" : "Yes")
                             .foregroundStyle(model.hasPagesWithoutText ? .orange : .secondary)
                     }
-                    LabeledContent("Source", value: model.record.isScanned ? "Scanned in Folio" : "Imported")
+                    LabeledContent(String(localized: "Source"), value: model.record.isScanned ? String(localized: "Scanned in Folio") : String(localized: "Imported"))
                 } footer: {
                     if model.hasPagesWithoutText {
                         Text("Use Recognize text from the More menu to make image-only pages searchable.")

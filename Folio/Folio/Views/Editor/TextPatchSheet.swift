@@ -25,8 +25,8 @@ struct TextPatchSheet: View {
     }
 
     private var title: String {
-        if session.existing != nil { return "Edit text" }
-        return session.text.isEmpty ? "Add text" : "Retype line"
+        if session.existing != nil { return String(localized: "Edit text") }
+        return session.text.isEmpty ? String(localized: "Add text") : String(localized: "Retype line")
     }
 
     var body: some View {

@@ -17,6 +17,13 @@ struct DocumentRecord: Identifiable, Codable, Hashable {
     var hasOriginalBackup: Bool
     /// A short excerpt of the first page used for library search.
     var textSnippet: String
+    /// The practice form Folio made. Optional so that libraries saved by
+    /// version 1.0.0 still open.
+    var isSample: Bool?
+    /// Blanks left on a form that was started, for the home screen.
+    var pendingBlanks: Int?
+
+    var isSampleDocument: Bool { isSample == true }
 
     init(
         id: UUID = UUID(),
@@ -28,7 +35,8 @@ struct DocumentRecord: Identifiable, Codable, Hashable {
         isScanned: Bool = false,
         hasTextLayer: Bool = false,
         hasOriginalBackup: Bool = false,
-        textSnippet: String = ""
+        textSnippet: String = "",
+        isSample: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -40,10 +48,11 @@ struct DocumentRecord: Identifiable, Codable, Hashable {
         self.hasTextLayer = hasTextLayer
         self.hasOriginalBackup = hasOriginalBackup
         self.textSnippet = textSnippet
+        self.isSample = isSample
     }
 
     var pageCountText: String {
-        pageCount == 1 ? "1 page" : "\(pageCount) pages"
+        pageCount == 1 ? String(localized: "1 page") : String(localized: "\(pageCount) pages")
     }
 
     var summaryLine: String {

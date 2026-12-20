@@ -8,6 +8,8 @@ final class EditorViewModel {
     private(set) var record: DocumentRecord
     private(set) var document: PDFDocument
     private let library: LibraryStore
+    /// Tests swap this to check what happens when a page can't be read.
+    var reader: PageReader = .live
 
     // MARK: Mode & tools
 
@@ -37,7 +39,9 @@ final class EditorViewModel {
     var textSession: TextEditSession?
     var pendingSignature: PlacedSignature?
     var activeSheet: EditorSheet?
-    var shareItem: ShareItem?
+    /// Opens the share review for a copy of this document.
+    var shareSource: ShareSource?
+    /// The editable working file, for "Export the editable file".
     var exportItem: ShareItem?
     var toast: Toast?
     var isRenaming = false
@@ -52,7 +56,15 @@ final class EditorViewModel {
     private(set) var brief: DocumentBrief?
     var isBriefDismissed = false
     private var briefTask: Task<Void, Never>?
-    private var spotsCache: (version: Int, spots: [FormFieldSpot])?
+    private var formCache: (version: Int, scan: FormScan)?
+    /// What the fill screen should show: everything, or just signature lines.
+    var fillFocus: FillFocus = .everything
+    /// Who the person said they are on this form.
+    var formParty: FormParty?
+    /// Set after filling, until the next edit to the form.
+    private(set) var fillSummary: FillSummary?
+    /// Ask Folio steps waiting for the person to confirm the one before.
+    private var heldSteps: HeldSteps?
 
     // MARK: Find
 
@@ -85,6 +97,9 @@ final class EditorViewModel {
     private var saveTask: Task<Void, Never>?
     private(set) var hasUnsavedChanges = false
     private(set) var isSaving = false
+    /// Notes are lifted off a page for a moment while it is redrawn. Saving
+    /// then would write the document without them.
+    private var isRedrawing = false
 
     init(record: DocumentRecord, document: PDFDocument, library: LibraryStore) {
         self.record = record
@@ -210,6 +225,7 @@ final class EditorViewModel {
 
     private func didMutate(structural: Bool) {
         contentVersion += 1
+        fillSummary = nil
         pageCount = document.pageCount
         thumbnailCache.removeAllObjects()
         hasUnsavedChanges = true
@@ -290,14 +306,14 @@ final class EditorViewModel {
         border.lineWidth = width
         annotation.border = border
         annotation.add(path)
-        addAnnotation(annotation, to: page, name: isHighlighter ? "Highlight" : "Stroke")
+        addAnnotation(annotation, to: page, name: isHighlighter ? String(localized: "Highlight") : String(localized: "Stroke"))
     }
 
     func addAnnotation(_ annotation: PDFAnnotation, to page: PDFPage, name: String) {
         perform(name, redo: { page.addAnnotation(annotation) }, undo: { page.removeAnnotation(annotation) })
     }
 
-    func removeAnnotation(_ annotation: PDFAnnotation, from page: PDFPage, name: String = "Erase") {
+    func removeAnnotation(_ annotation: PDFAnnotation, from page: PDFPage, name: String = String(localized: "Erase")) {
         perform(name, redo: { page.removeAnnotation(annotation) }, undo: { page.addAnnotation(annotation) })
     }
 
@@ -343,7 +359,8 @@ final class EditorViewModel {
            let lineText = selection.string?.trimmed,
            !lineText.isEmpty {
             let bounds = selection.bounds(for: page)
-            let fontSize = max(6, (bounds.height / 1.2).rounded(.toNearestOrEven))
+            let lineHeight = PageGeometry(page: page).displayRect(bounds).height
+            let fontSize = max(6, (lineHeight / 1.2).rounded(.toNearestOrEven))
             textSession = TextEditSession(
                 page: page,
                 pageIndex: pageIndex,
@@ -359,10 +376,12 @@ final class EditorViewModel {
             return
         }
 
+        let geometry = PageGeometry(page: page)
+        let shown = geometry.displayRect(CGRect(origin: point, size: .zero)).origin
         textSession = TextEditSession(
             page: page,
             pageIndex: pageIndex,
-            bounds: CGRect(x: point.x, y: point.y - 18, width: 220, height: 24),
+            bounds: geometry.pageRect(CGRect(x: shown.x, y: shown.y - 18, width: 220, height: 24)),
             text: "",
             fontSize: 14,
             coversOriginal: false,
@@ -375,11 +394,11 @@ final class EditorViewModel {
     func commitTextEdit(_ session: TextEditSession) {
         textSession = nil
         let text = session.text.trimmed
-        let font = Self.textFont(size: session.fontSize, bold: session.isBold)
+        let font = Self.textFont(size: session.fontSize, bold: session.isBold, for: text)
 
         if let existing = session.existing {
             if text.isEmpty {
-                removeAnnotation(existing, from: session.page, name: "Delete text")
+                removeAnnotation(existing, from: session.page, name: String(localized: "Delete text"))
                 return
             }
             let old = (
@@ -390,7 +409,7 @@ final class EditorViewModel {
                 bounds: existing.bounds
             )
             let bounds = Self.textBounds(for: text, font: font, anchoredTo: existing.bounds, cover: nil, page: session.page)
-            perform("Edit text", redo: {
+            perform(String(localized: "Edit text"), redo: {
                 existing.contents = text
                 existing.font = font
                 existing.fontColor = session.color
@@ -405,12 +424,18 @@ final class EditorViewModel {
             })
         } else {
             guard !text.isEmpty else { return }
+            // PDFKit turns notes with the page, so on a turned page the text
+            // would come out sideways. It goes on an upright copy instead.
+            let geometry = PageGeometry(page: session.page)
+            let upright = geometry.rotation == 0 ? nil : PDFService.flatten(page: session.page)
+            let target = upright ?? session.page
+            let anchor = upright == nil ? session.bounds : geometry.displayRect(session.bounds)
             let bounds = Self.textBounds(
                 for: text,
                 font: font,
-                anchoredTo: session.bounds,
-                cover: session.coversOriginal ? session.bounds : nil,
-                page: session.page
+                anchoredTo: anchor,
+                cover: session.coversOriginal ? anchor : nil,
+                page: target
             )
             let annotation = PDFAnnotation(bounds: bounds, forType: .freeText, withProperties: nil)
             annotation.contents = text
@@ -421,13 +446,21 @@ final class EditorViewModel {
             let border = PDFBorder()
             border.lineWidth = 0
             annotation.border = border
-            addAnnotation(annotation, to: session.page, name: "Text")
+            if let upright {
+                upright.addAnnotation(annotation)
+                performSwaps([PageSwap(index: document.index(for: session.page), old: session.page, new: upright, carried: [])], name: String(localized: "Text"))
+            } else {
+                addAnnotation(annotation, to: session.page, name: String(localized: "Text"))
+            }
         }
         Haptics.success()
     }
 
-    nonisolated static func textFont(size: CGFloat, bold: Bool) -> UIFont {
-        UIFont(name: bold ? "Helvetica-Bold" : "Helvetica", size: size)
+    /// Helvetica has no Chinese characters, so text that needs them gets a
+    /// font that does. Other apps would otherwise show empty boxes.
+    nonisolated static func textFont(size: CGFloat, bold: Bool, for text: String = "") -> UIFont {
+        if text.containsChinese, let font = UIFont(name: bold ? "PingFangSC-Semibold" : "PingFangSC-Regular", size: size) { return font }
+        return UIFont(name: bold ? "Helvetica-Bold" : "Helvetica", size: size)
             ?? UIFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
     }
 
@@ -440,7 +473,16 @@ final class EditorViewModel {
         cover: CGRect?,
         page: PDFPage
     ) -> CGRect {
-        let pageBounds = page.bounds(for: .cropBox)
+        textBounds(for: text, font: font, anchoredTo: anchor, cover: cover, visible: page.bounds(for: .cropBox))
+    }
+
+    nonisolated static func textBounds(
+        for text: String,
+        font: UIFont,
+        anchoredTo anchor: CGRect,
+        cover: CGRect?,
+        visible pageBounds: CGRect
+    ) -> CGRect {
         let padding: CGFloat = 3
         let originX = anchor.minX - (cover == nil ? 0 : 1.5)
         let top = anchor.maxY + (cover == nil ? 0 : 1.5)
@@ -464,84 +506,72 @@ final class EditorViewModel {
 
     // MARK: - Signatures
 
-    func startPlacingSignature(_ image: UIImage) {
+    func startPlacingSignature(_ image: UIImage, onPage index: Int? = nil) {
+        if let index { goTo(page: index) }
         let viewBounds = pdfView?.bounds ?? CGRect(x: 0, y: 0, width: 390, height: 700)
         let width = min(260, max(120, viewBounds.width * 0.45))
+        mode = .sign
         pendingSignature = PlacedSignature(
             image: image,
             center: CGPoint(x: viewBounds.midX, y: viewBounds.midY - 40),
             width: width
         )
-        mode = .sign
         activeSheet = nil
     }
 
     func cancelSignature() {
         pendingSignature = nil
         mode = .read
+        dropHeldSteps()
     }
 
     /// Burns the pending signature into the page under `viewFrame`.
     func commitSignature(viewFrame: CGRect) {
         guard let pdfView, let signature = pendingSignature else { return }
         guard let page = pdfView.page(for: viewFrame.center, nearest: true) else {
-            toast = .error("Move the signature over a page first.")
+            toast = .error(String(localized: "Move the signature over a page first."))
             return
         }
         let index = document.index(for: page)
         guard index >= 0, index < document.pageCount else { return }
-
-        let pageRect = pdfView.convert(viewFrame, to: page)
-        let carried = page.annotations.filter(Self.isUserAnnotation)
-        carried.forEach(page.removeAnnotation)
-        let stamp = ImageStampAnnotation(image: signature.image, bounds: pageRect)
-        page.addAnnotation(stamp)
-        let flattened = PDFService.flatten(page: page)
-        page.removeAnnotation(stamp)
-        carried.forEach(page.addAnnotation)
-
-        guard let flattened else {
-            toast = .error("The signature couldn't be placed.")
+        guard burn([(image: signature.image, rect: pdfView.convert(viewFrame, to: page))], into: page, at: index) else {
+            toast = .error(String(localized: "The signature couldn't be placed. The page hasn't changed."))
             return
         }
-        replacePage(at: index, with: flattened, carrying: carried, name: "Signature")
         pendingSignature = nil
         mode = .read
-        toast = .success("Signed")
+        toast = .success(String(localized: "Signed"))
         Haptics.success()
+        resumeHeldSteps()
+    }
+
+    /// Draws images into a page as one undoable step.
+    private func burn(_ stamps: [(image: UIImage, rect: CGRect)], into page: PDFPage, at index: Int) -> Bool {
+        let carried = Self.movableNotes(on: page)
+        guard let replacement = withoutNotes(carried, on: page, { PDFService.page(page, stamping: stamps) }) else { return false }
+        performSwaps([PageSwap(index: index, old: page, new: replacement, carried: carried)], name: String(localized: "Signature"))
+        return true
+    }
+
+    /// Folio's own notes that can move to a redrawn page and stay editable.
+    /// On a turned or cropped page they are drawn in instead, because the
+    /// redrawn page is upright and their positions wouldn't match.
+    private static func movableNotes(on page: PDFPage) -> [PDFAnnotation] {
+        PageGeometry(page: page).isPlain ? page.annotations.filter(isUserAnnotation) : []
+    }
+
+    private func withoutNotes<T>(_ notes: [PDFAnnotation], on page: PDFPage, _ body: () -> T) -> T {
+        notes.forEach(page.removeAnnotation)
+        defer { notes.forEach(page.addAnnotation) }
+        return body()
     }
 
     // MARK: - Page operations
 
-    /// Swaps a page for a re-rendered version. `carrying` annotations move
-    /// with the swap so they stay editable.
-    func replacePage(at index: Int, with newPage: PDFPage, carrying annotations: [PDFAnnotation], name: String) {
-        guard let oldPage = document.page(at: index) else { return }
-        perform(name, structural: true, redo: { [self] in
-            withPreservedPosition {
-                for annotation in annotations {
-                    oldPage.removeAnnotation(annotation)
-                    newPage.addAnnotation(annotation)
-                }
-                document.removePage(at: index)
-                document.insert(newPage, at: index)
-            }
-        }, undo: { [self] in
-            withPreservedPosition {
-                for annotation in annotations {
-                    newPage.removeAnnotation(annotation)
-                    oldPage.addAnnotation(annotation)
-                }
-                document.removePage(at: index)
-                document.insert(oldPage, at: index)
-            }
-        })
-    }
-
     func rotate(pages indices: [Int], by degrees: Int) {
         let pages = indices.compactMap { document.page(at: $0) }
         guard !pages.isEmpty else { return }
-        perform("Rotate", structural: true, redo: {
+        perform(String(localized: "Rotate"), structural: true, redo: {
             for page in pages { page.rotation = Self.normalizedRotation(page.rotation + degrees) }
         }, undo: {
             for page in pages { page.rotation = Self.normalizedRotation(page.rotation - degrees) }
@@ -560,7 +590,7 @@ final class EditorViewModel {
             toast = .info("A document needs at least one page.")
             return
         }
-        perform(pages.count == 1 ? "Delete page" : "Delete pages", structural: true, redo: { [self] in
+        perform(pages.count == 1 ? String(localized: "Delete page") : String(localized: "Delete pages"), structural: true, redo: { [self] in
             for index in sorted.reversed() { document.removePage(at: index) }
         }, undo: { [self] in
             for (index, page) in zip(sorted, pages) { document.insert(page, at: index) }
@@ -569,13 +599,13 @@ final class EditorViewModel {
 
     func duplicate(page index: Int) {
         guard let page = document.page(at: index), let copy = page.copy() as? PDFPage else { return }
-        insert(pages: [copy], at: index + 1, name: "Duplicate page")
+        insert(pages: [copy], at: index + 1, name: String(localized: "Duplicate page"))
     }
 
     func insertBlankPage(after index: Int) {
         let size = document.page(at: index)?.displaySize ?? PDFService.letterSize
         guard let page = PDFService.blankPage(size: size) else { return }
-        insert(pages: [page], at: index + 1, name: "Blank page")
+        insert(pages: [page], at: index + 1, name: String(localized: "Blank page"))
     }
 
     func insert(pages: [PDFPage], at index: Int, name: String) {
@@ -606,15 +636,41 @@ final class EditorViewModel {
                 document.insert(pages[original], at: position)
             }
         }
-        perform("Reorder pages", structural: true, redo: { apply(newOrder) }, undo: { apply(identity) })
+        perform(String(localized: "Reorder pages"), structural: true, redo: { apply(newOrder) }, undo: { apply(identity) })
     }
 
-    func extract(pages indices: [Int]) -> ShareItem? {
-        let sorted = indices.sorted()
-        guard !sorted.isEmpty else { return nil }
-        let extracted = PDFService.extract(pages: sorted, from: document)
-        let name = sorted.count == 1 ? "\(record.name) – page \(sorted[0] + 1)" : "\(record.name) – \(sorted.count) pages"
-        return writeTemporary(extracted, name: name)
+    // MARK: - Sharing
+
+    /// The whole document, or some of its pages, for the share review.
+    func shareSource(pages: [Int]? = nil) -> ShareSource {
+        let sorted = pages?.sorted()
+        let title: String
+        if let sorted {
+            title = sorted.count == 1
+                ? String(localized: "\(record.name), page \(sorted[0] + 1)")
+                : String(localized: "\(record.name), \(sorted.count) pages")
+        } else {
+            title = record.name
+        }
+        return ShareSource(title: title, pages: sorted, isSample: record.isSampleDocument) { [weak self] in
+            guard let self else { throw ExportProblem.cannotOpen }
+            await self.saveNow()
+            guard let data = self.snapshot() else { throw ExportProblem.cannotOpen }
+            return data
+        }
+    }
+
+    /// The document as it is now, for work that must not touch the open one.
+    func snapshot() -> Data? { document.dataRepresentation() }
+
+    /// The working file with its edits, notes and everything under them.
+    func exportEditableOriginal() async {
+        await saveNow()
+        do {
+            exportItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
+        } catch {
+            toast = .error(String(localized: "The PDF couldn't be exported."))
+        }
     }
 
     // MARK: - Adding pages from outside
@@ -623,7 +679,7 @@ final class EditorViewModel {
     /// the page being read.
     func appendPages(from images: [UIImage], recognizeText: Bool, pageSize: ScanPageSize, at index: Int? = nil) async {
         guard !images.isEmpty else { return }
-        beginBusy(recognizeText ? "Recognizing text…" : "Adding pages…", progress: 0)
+        beginBusy(recognizeText ? String(localized: "Recognizing text…") : String(localized: "Adding pages…"), progress: 0)
         defer { endBusy() }
         do {
             let scanned = try await ScanPipeline.build(
@@ -633,7 +689,8 @@ final class EditorViewModel {
             ) { [weak self] value in
                 self?.busyProgress = value
             }
-            insert(document: scanned, at: index ?? (currentPageIndex + 1), name: "Add pages")
+            insert(document: scanned, at: index ?? (currentPageIndex + 1), name: String(localized: "Add pages"))
+            endSample()
             toast = .success(scanned.pageCount == 1 ? "1 page added" : "\(scanned.pageCount) pages added")
             Haptics.success()
         } catch {
@@ -644,7 +701,8 @@ final class EditorViewModel {
     func appendPages(fromPDFAt url: URL, at index: Int? = nil) {
         do {
             let other = try library.loadExternalPDF(at: url)
-            insert(document: other, at: index ?? (currentPageIndex + 1), name: "Merge")
+            insert(document: other, at: index ?? (currentPageIndex + 1), name: String(localized: "Merge"))
+            endSample()
             toast = .success(other.pageCount == 1 ? "1 page merged" : "\(other.pageCount) pages merged")
             Haptics.success()
         } catch {
@@ -652,29 +710,40 @@ final class EditorViewModel {
         }
     }
 
+    /// The free sample stops being one when someone's own pages go in.
+    private func endSample() {
+        guard record.isSampleDocument else { return }
+        library.endSample(record.id)
+        if let fresh = library.document(id: record.id) { record = fresh }
+    }
+
     // MARK: - Pro operations
 
     func recognizeText() async {
         let indices = document.pageIndices.filter { !(document.page(at: $0)?.hasText ?? true) }
         guard !indices.isEmpty else {
-            toast = .info("Every page already has selectable text.")
+            toast = .info(String(localized: "Every page already has selectable text."))
             return
         }
-        beginBusy("Recognizing text…", progress: 0)
+        beginBusy(String(localized: "Recognizing text…"), progress: 0)
         defer { endBusy() }
 
         var swaps: [PageSwap] = []
         do {
             for (step, index) in indices.enumerated() {
                 guard let page = document.page(at: index) else { continue }
-                let carried = page.annotations.filter(Self.isUserAnnotation)
+                let carried = Self.movableNotes(on: page)
+                isRedrawing = true
                 carried.forEach(page.removeAnnotation)
+                defer {
+                    carried.forEach(page.addAnnotation)
+                    isRedrawing = false
+                }
                 let image = await Task.detached(priority: .userInitiated) {
                     PDFService.render(page: page, scale: 2.5)
                 }.value
                 let lines = try await OCRService.recognize(image)
                 let replacement = lines.isEmpty ? nil : PDFService.pageWithTextLayer(page: page, lines: lines)
-                carried.forEach(page.addAnnotation)
                 if let replacement {
                     swaps.append(PageSwap(index: index, old: page, new: replacement, carried: carried))
                 }
@@ -686,58 +755,74 @@ final class EditorViewModel {
         }
 
         guard !swaps.isEmpty else {
-            toast = .info("No readable text was found.")
+            toast = .info(String(localized: "No readable text was found."))
             return
         }
-        performSwaps(swaps, name: "Recognize text")
-        toast = .success(swaps.count == 1 ? "Text recognized on 1 page" : "Text recognized on \(swaps.count) pages")
+        performSwaps(swaps, name: String(localized: "Recognize text"))
+        toast = .success(swaps.count == 1 ? String(localized: "Text recognized on 1 page") : String(localized: "Text recognized on \(swaps.count) pages"))
         Haptics.success()
     }
 
-    func applyRedactions(_ items: [RedactionCandidate]) async {
+    /// Covers every chosen item, or changes nothing at all. Returns false when
+    /// a page couldn't be redrawn.
+    @discardableResult
+    func applyRedactions(_ items: [RedactionCandidate]) async -> Bool {
         let selected = items.filter(\.isSelected)
-        guard !selected.isEmpty else { return }
+        guard !selected.isEmpty else { return true }
         let grouped = Dictionary(grouping: selected, by: \.pageIndex).sorted { $0.key < $1.key }
 
-        beginBusy("Redacting…", progress: 0)
+        beginBusy(String(localized: "Blacking out…"), progress: 0)
         defer { endBusy() }
 
         var swaps: [PageSwap] = []
+        var unsearchable = 0
+        let reader = reader
         for (step, entry) in grouped.enumerated() {
             let index = entry.key
-            guard let page = document.page(at: index) else { continue }
-            let carried = page.annotations.filter(Self.isUserAnnotation)
-            carried.forEach(page.removeAnnotation)
-
-            let boxes: [PDFAnnotation] = entry.value.map { candidate in
-                let box = PDFAnnotation(bounds: candidate.bounds.expanded(by: 2), forType: .square, withProperties: nil)
-                box.color = .black
-                box.interiorColor = .black
-                let border = PDFBorder()
-                border.lineWidth = 1
-                box.border = border
-                return box
+            let picture: PagePicture?
+            var carried: [PDFAnnotation] = []
+            let page = document.page(at: index)
+            if let page {
+                let rects = entry.value.flatMap(\.rects)
+                // A note that touches a covered area is drawn in and covered
+                // with it. Left on top, it would still show the words.
+                carried = Self.movableNotes(on: page).filter { note in
+                    !rects.contains { $0.insetBy(dx: -4, dy: -4).intersects(note.bounds) }
+                }
+                isRedrawing = true
+                carried.forEach(page.removeAnnotation)
+                picture = await Task.detached(priority: .userInitiated) {
+                    PagePicture(page: page, covering: rects, reader: reader)
+                }.value
+                carried.forEach(page.addAnnotation)
+                isRedrawing = false
+            } else {
+                picture = nil
             }
-            boxes.forEach(page.addAnnotation)
-            let image = await Task.detached(priority: .userInitiated) {
-                PDFService.render(page: page, scale: 200.0 / 72.0)
-            }.value
-            boxes.forEach(page.removeAnnotation)
-            carried.forEach(page.addAnnotation)
-
-            // The page becomes a bitmap so the text underneath is truly gone,
-            // then OCR restores a text layer for everything still visible.
-            let lines = (try? await OCRService.recognize(image)) ?? []
-            let size = page.bounds(for: .mediaBox).size
-            guard let replacement = PDFService.imagePage(image.jpegBacked(quality: 0.85), size: size, lines: lines) else { continue }
+            guard let page, let picture, let replacement = picture.makePage() else {
+                toast = .error(String(localized: "Page \(index + 1) couldn't be blacked out, so nothing was changed. Try again, or black it out by hand when you share."))
+                return false
+            }
+            if picture.lines == nil { unsearchable += 1 }
             swaps.append(PageSwap(index: index, old: page, new: replacement, carried: carried))
             busyProgress = Double(step + 1) / Double(grouped.count)
         }
 
-        guard !swaps.isEmpty else { return }
-        performSwaps(swaps, name: "Redact")
-        toast = .success(selected.count == 1 ? "1 item redacted" : "\(selected.count) items redacted")
+        performSwaps(swaps, name: String(localized: "Redact"))
+        toast = .success(unsearchable == 0
+            ? String(localized: "\(selected.count) blacked out")
+            : String(localized: "\(selected.count) blacked out. Some pages can't be searched any more."))
         Haptics.success()
+        return true
+    }
+
+    /// Looks for private text in a copy of the document.
+    func findPrivateText(terms: [String]) async -> SafetyReport? {
+        guard let data = snapshot() else { return nil }
+        let reader = reader
+        return await Task.detached(priority: .userInitiated) {
+            PDFDocument(data: data).map { SafetyScanner(reader: reader).scan($0, customTerms: terms) }
+        }.value
     }
 
     private struct PageSwap {
@@ -779,33 +864,74 @@ final class EditorViewModel {
         let spot: FormFieldSpot
         var value: String
         var isOn: Bool
+        var owner: FormRoles.Owner = .mine
         var id: UUID { spot.id }
+    }
+
+    /// Every blank Folio recognised, and the pages it couldn't read.
+    struct FormScan {
+        var spots: [FormFieldSpot] = []
+        var unreadPages: [Int] = []
+    }
+
+    enum FillFocus: Equatable {
+        case everything
+        /// Only the signature or initials lines, from Ask Folio.
+        case marks(ProfileField, pages: [Int])
+    }
+
+    /// What was added and what is still open, in plain numbers.
+    struct FillSummary: Equatable {
+        var added = 0
+        var stillBlank: [String] = []
+        var forOthers = 0
+    }
+
+    func detectFormFields() async -> [FormFieldSpot] {
+        await scanForm().spots
     }
 
     /// Every blank in the document. Pages without a text layer are read with
     /// OCR on the fly. Cached until the document changes.
-    func detectFormFields() async -> [FormFieldSpot] {
-        if let cache = spotsCache, cache.version == contentVersion { return cache.spots }
+    func scanForm() async -> FormScan {
+        if let cache = formCache, cache.version == contentVersion { return cache.scan }
         let version = contentVersion
-        let document = self.document
-        let spots = await Task.detached(priority: .userInitiated) {
-            FormDetector.detect(in: document) { _, page in
-                let bounds = page.bounds(for: .mediaBox)
-                guard let cgImage = PDFService.render(page: page, scale: 2).cgImage else { return [] }
-                return FormDetector.ocrLines(OCRService.recognizeNow(cgImage), pageBounds: bounds)
+        guard let data = snapshot() else { return FormScan() }
+        let reader = reader
+        var scan = await Task.detached(priority: .userInitiated) { () -> FormScan in
+            guard let copy = PDFDocument(data: data) else { return FormScan() }
+            var unread: [Int] = []
+            let spots = FormDetector.detect(in: copy) { index, page in
+                guard let image = reader.render(page, 2), let lines = try? reader.recognize(image) else {
+                    unread.append(index)
+                    return []
+                }
+                return FormDetector.ocrLines(lines.map(\.recognized), pageBounds: PageGeometry(page: page).displayBounds)
             }
+            return FormScan(spots: spots, unreadPages: unread)
         }.value
-        if version == contentVersion { spotsCache = (version, spots) }
-        return spots
+        // The form fields found belong to the copy. Point at the same ones in
+        // the open document.
+        scan.spots = scan.spots.compactMap { spot in
+            guard let widget = spot.widget else { return spot }
+            guard let twin = document.page(at: spot.pageIndex)?.annotations.first(where: {
+                Self.normalizedType(of: $0) == "Widget" && $0.fieldName == widget.fieldName && $0.bounds == widget.bounds
+            }) else { return nil }
+            return spot.pointing(at: twin)
+        }
+        if version == contentVersion { formCache = (version, scan) }
+        return scan
     }
 
-    /// Profile values for each blank. Lines for someone else and blanks the
-    /// profile can't answer start switched off.
-    static func fillItems(for spots: [FormFieldSpot], profile: MeProfile, today: Date = .now) -> [FillItem] {
-        spots.map { spot in
-            let value = profile.value(for: spot.field, today: today)
-            let isOn = !spot.isLikelyForSomeoneElse && (spot.field.isMark || !value.isEmpty)
-            return FillItem(spot: spot, value: value, isOn: isOn)
+    /// Profile values for each blank. Other people's lines, unclear ones and
+    /// blanks the profile can't answer start switched off.
+    static func fillItems(for spots: [FormFieldSpot], profile: MeProfile, me: FormParty? = nil, today: Date = .now) -> [FillItem] {
+        let roles = FormRoles(spots: spots, me: me)
+        return spots.map { spot in
+            let value = spot.datePart.map { profile.value(for: spot.field, part: $0, today: today) }
+                ?? profile.value(for: spot.field, today: today)
+            let owner = roles.owner(of: spot)
+            return FillItem(spot: spot, value: value, isOn: owner == .mine && (spot.field.isMark || !value.isEmpty), owner: owner)
         }
     }
 
@@ -830,43 +956,42 @@ final class EditorViewModel {
         let grouped = Dictionary(grouping: chosen, by: \.spot.pageIndex).sorted { $0.key < $1.key }
         for (index, pageItems) in grouped {
             guard let page = document.page(at: index) else { continue }
-            let pageBounds = page.bounds(for: .cropBox)
+            let geometry = PageGeometry(page: page)
+            let visible = geometry.isPlain ? page.bounds(for: .cropBox) : geometry.displayBounds
             var plan = FillPagePlan(index: index, oldPage: page)
-            var stamps: [ImageStampAnnotation] = []
+            var stamps: [(image: UIImage, rect: CGRect)] = []
             for item in pageItems {
                 if item.spot.field.isMark {
                     let isInitials = item.spot.field == .initials
                     guard let image = isInitials ? initials : signature else { continue }
-                    let rect = FormFiller.markRect(for: image, in: item.spot.rect, isInitials: isInitials, pageBounds: pageBounds)
-                    stamps.append(ImageStampAnnotation(image: image, bounds: rect))
+                    let rect = FormFiller.markRect(for: image, in: item.spot.rect, isInitials: isInitials, pageBounds: visible)
+                    stamps.append((image, geometry.isPlain ? rect : geometry.pageRect(rect)))
                 } else if let widget = item.spot.widget {
                     plan.widgets.append((widget, widget.widgetStringValue, item.value.trimmed))
-                    filled += 1
                 } else {
-                    plan.texts.append(FormFiller.textAnnotation(item.value.trimmed, in: item.spot.rect, page: page))
-                    filled += 1
+                    plan.texts.append(FormFiller.textAnnotation(item.value.trimmed, in: item.spot.rect, visible: visible))
                 }
             }
-            if !stamps.isEmpty {
-                // Burn the marks in, with any typed form-field values, so the
-                // signature shows in every viewer. Folio's own annotations move
-                // across and stay editable.
-                plan.carried = page.annotations.filter(Self.isUserAnnotation)
-                plan.carried.forEach(page.removeAnnotation)
+            // Marks are drawn in, with any typed form-field values, so they
+            // show in every viewer. A turned page is redrawn upright for text
+            // too, or the answers would come out sideways.
+            if !stamps.isEmpty || (!geometry.isPlain && !plan.texts.isEmpty) {
+                plan.carried = Self.movableNotes(on: page)
                 for change in plan.widgets { change.annotation.widgetStringValue = change.new }
-                stamps.forEach(page.addAnnotation)
-                plan.newPage = PDFService.flatten(page: page)
-                stamps.forEach(page.removeAnnotation)
+                plan.newPage = withoutNotes(plan.carried, on: page) { PDFService.page(page, stamping: stamps) }
                 for change in plan.widgets { change.annotation.widgetStringValue = change.old }
-                plan.carried.forEach(page.addAnnotation)
-                if plan.newPage != nil { filled += stamps.count }
+                guard plan.newPage != nil else {
+                    toast = .error(String(localized: "Page \(index + 1) couldn't be filled in, so nothing was changed."))
+                    return 0
+                }
             }
+            filled += stamps.count + plan.widgets.count + plan.texts.count
             plans.append(plan)
         }
         guard filled > 0 else { return 0 }
 
         let structural = plans.contains { $0.newPage != nil }
-        perform("Fill form", structural: structural, redo: { [self] in
+        perform(String(localized: "Fill form"), structural: structural, redo: { [self] in
             let apply = {
                 for plan in plans {
                     if let newPage = plan.newPage {
@@ -903,14 +1028,13 @@ final class EditorViewModel {
             }
             if structural { withPreservedPosition(revert) } else { revert() }
         })
+        let filledIDs = Set(chosen.map(\.id))
+        fillSummary = FillSummary(
+            added: filled,
+            stillBlank: items.filter { !filledIDs.contains($0.id) && $0.owner == .mine }.map(\.spot.label),
+            forOthers: items.filter { !filledIDs.contains($0.id) && $0.owner != .mine }.count
+        )
         return filled
-    }
-
-    /// Where a signature goes on a page that has no signature line.
-    static func defaultMarkRect(on page: PDFPage, isInitials: Bool) -> CGRect {
-        let bounds = page.bounds(for: .cropBox)
-        let width: CGFloat = isInitials ? 60 : 190
-        return CGRect(x: bounds.maxX - 36 - width, y: bounds.minY + 64, width: width, height: 18)
     }
 
     // MARK: - Brief
@@ -924,6 +1048,7 @@ final class EditorViewModel {
             let result = await DocumentBriefer.brief(for: document, spots: spots)
             guard !Task.isCancelled else { return }
             self.brief = result
+            self.noteUnfinishedBlanks(result.blankCount)
             self.briefTask = nil
         }
     }
@@ -932,10 +1057,19 @@ final class EditorViewModel {
     func refreshBriefCounts() async {
         guard var current = brief else { return }
         let spots = await detectFormFields()
-        current.blankCount = spots.filter { !$0.isLikelyForSomeoneElse }.count
-        current.signPages = Array(Set(spots.filter(\.field.isMark).map(\.pageIndex))).sorted()
+        let roles = FormRoles(spots: spots, me: formParty)
+        current.blankCount = spots.filter { roles.owner(of: $0) != .someoneElse }.count
+        current.signPages = Array(Set(spots.filter { $0.field.isMark && roles.owner(of: $0) != .someoneElse }.map(\.pageIndex))).sorted()
         current.pageCount = pageCount
         brief = current
+        noteUnfinishedBlanks(current.blankCount)
+    }
+
+    /// Lets the home screen show forms that were started and not finished.
+    private func noteUnfinishedBlanks(_ count: Int) {
+        guard record.hasOriginalBackup, record.pendingBlanks ?? 0 != count else { return }
+        library.setPendingBlanks(count, for: record.id)
+        if let fresh = library.document(id: record.id) { record = fresh }
     }
 
     // MARK: - Ask Folio
@@ -946,99 +1080,155 @@ final class EditorViewModel {
         var initials: UIImage?
     }
 
-    /// Runs the steps in order and returns one short line per step.
+    private struct HeldSteps {
+        var commands: [FolioCommand]
+        var context: CommandContext
+    }
+
+    var hasHeldSteps: Bool { heldSteps != nil }
+
+    /// Runs the steps in order and returns one short line per step. A step
+    /// that needs the person to look first, such as several signatures, opens
+    /// that screen and leaves the rest waiting until they confirm.
     func run(_ commands: [FolioCommand], context: CommandContext) async -> [String] {
+        heldSteps = nil
         var log: [String] = []
-        for command in commands {
+        for (position, command) in commands.enumerated() {
+            let rest = Array(commands[(position + 1)...])
             switch command {
             case .fillForm:
-                let spots = await detectFormFields()
-                let items = Self.fillItems(for: spots, profile: context.profile).filter { !$0.spot.field.isMark }
-                let count = applyFill(items, signature: nil, initials: nil)
-                log.append(count == 0 ? "No blanks to fill" : "Filled \(count) blank\(count == 1 ? "" : "s")")
+                guard await !detectFormFields().isEmpty else {
+                    log.append(String(localized: "No blanks found"))
+                    continue
+                }
+                hold(rest, context)
+                openFill(.everything)
+                return log
 
             case .sign(let pages), .initial(let pages):
                 var isInitials = false
                 if case .initial = command { isInitials = true }
                 guard let image = isInitials ? context.initials : context.signature else {
-                    log.append(isInitials ? "Add your initials in My details first" : "Create a signature first")
-                    continue
+                    log.append(isInitials
+                        ? String(localized: "Add your initials in My details first")
+                        : String(localized: "Create a signature first"))
+                    return log
                 }
                 let field: ProfileField = isInitials ? .initials : .signature
-                let spots = await detectFormFields().filter { spot in
-                    spot.field == field && !spot.isLikelyForSomeoneElse && (pages.isEmpty || pages.contains(spot.pageIndex))
+                let all = await detectFormFields()
+                let roles = FormRoles(spots: all, me: formParty)
+                let lines = all.filter { $0.field == field && (pages.isEmpty || pages.contains($0.pageIndex)) && roles.owner(of: $0) != .someoneElse }
+                // Pages that were named and have no line come after the others.
+                let bare = pages.filter { page in !lines.contains { $0.pageIndex == page } }
+                let later: [FolioCommand] = bare.isEmpty ? [] : [isInitials ? .initial(pages: bare) : .sign(pages: bare)]
+                if lines.isEmpty {
+                    // No line to sign on. Folio never picks a spot itself.
+                    let page = bare.first ?? currentPageIndex
+                    let others = Array(bare.dropFirst())
+                    hold((others.isEmpty ? [] : [isInitials ? .initial(pages: others) : .sign(pages: others)]) + rest, context)
+                    startPlacingSignature(image, onPage: page)
+                    toast = .info(String(localized: "Folio found no line for this on page \(page + 1). Drag it where it belongs, then tap Place."))
+                    return log
                 }
-                var items = spots.map { FillItem(spot: $0, value: "", isOn: true) }
-                let covered = Set(spots.map(\.pageIndex))
-                for page in pages where !covered.contains(page) {
-                    guard let pdfPage = document.page(at: page) else { continue }
-                    let spot = FormFieldSpot(
-                        pageIndex: page, field: field, label: field.title,
-                        rect: Self.defaultMarkRect(on: pdfPage, isInitials: isInitials), widget: nil
-                    )
-                    items.append(FillItem(spot: spot, value: "", isOn: true))
+                guard lines.count == 1, let line = lines.first, roles.owner(of: line) == .mine else {
+                    hold(later + rest, context)
+                    openFill(.marks(field, pages: pages))
+                    return log
                 }
-                if items.isEmpty, let pdfPage = document.page(at: currentPageIndex) {
-                    let spot = FormFieldSpot(
-                        pageIndex: currentPageIndex, field: field, label: field.title,
-                        rect: Self.defaultMarkRect(on: pdfPage, isInitials: isInitials), widget: nil
-                    )
-                    items.append(FillItem(spot: spot, value: "", isOn: true))
+                let count = applyFill([FillItem(spot: line, value: "", isOn: true)], signature: isInitials ? nil : image, initials: isInitials ? image : nil)
+                guard count == 1 else { return log }
+                log.append(isInitials
+                    ? String(localized: "Initialed “\(line.label)” on page \(line.pageIndex + 1)")
+                    : String(localized: "Signed “\(line.label)” on page \(line.pageIndex + 1)"))
+                if !later.isEmpty {
+                    return log + (await run(later + rest, context: context))
                 }
-                let count = applyFill(items, signature: isInitials ? nil : image, initials: isInitials ? image : nil)
-                let noun = isInitials ? "Initialed" : "Signed"
-                log.append(count == 0 ? "Nothing to \(isInitials ? "initial" : "sign")" : "\(noun) \(count) place\(count == 1 ? "" : "s")")
 
             case .redact(let target):
-                let candidates = await redactionCandidates(matching: target, profile: context.profile)
-                if candidates.isEmpty {
-                    log.append("No \(target) found")
-                } else {
-                    await applyRedactions(candidates)
-                    log.append("Blacked out \(candidates.count) item\(candidates.count == 1 ? "" : "s")")
+                let found = await redactionCandidates(matching: target, profile: context.profile)
+                guard !found.candidates.isEmpty else {
+                    log.append(found.problemPages.isEmpty
+                        ? String(localized: "“\(target)” wasn't found")
+                        : String(localized: "“\(target)” wasn't found, and some pages couldn't be read"))
+                    continue
                 }
+                // A half-done redaction must not flow on into sharing.
+                guard await applyRedactions(found.candidates) else { return log }
+                log.append(found.problemPages.isEmpty
+                    ? String(localized: "Blacked out \(found.candidates.count)")
+                    : String(localized: "Blacked out \(found.candidates.count). Some pages couldn't be read"))
 
             case .deletePages(let pages):
                 let before = pageCount
                 delete(pages: pages)
                 let removed = before - pageCount
-                log.append(removed == 0 ? "Kept every page" : "Deleted \(removed) page\(removed == 1 ? "" : "s")")
+                log.append(removed == 0 ? String(localized: "Kept every page") : removed == 1 ? String(localized: "Deleted 1 page") : String(localized: "Deleted \(removed) pages"))
 
             case .rotatePages(let pages, let degrees):
                 rotate(pages: pages, by: degrees)
-                log.append("Rotated \(FolioCommand.describe(pages))")
+                log.append(String(localized: "Rotated \(FolioCommand.describe(pages))"))
 
             case .goToPage(let page):
                 goTo(page: page)
-                log.append("Page \(page + 1)")
+                log.append(String(localized: "Page \(page + 1)"))
 
             case .find(let text):
                 isFinding = true
                 findQuery = text
                 find(text)
-                log.append("Searching for “\(text)”")
+                log.append(String(localized: "Searching for “\(text)”"))
 
             case .shareSafely:
-                activeSheet = .shareSafely
+                // Sharing always ends with the person looking at the copy.
+                shareSource = shareSource()
+                return log
 
             case .recognizeText:
                 await recognizeText()
 
             case .addBlankPage:
                 insertBlankPage(after: currentPageIndex)
-                log.append("Added a blank page")
+                log.append(String(localized: "Added a blank page"))
             }
         }
         await refreshBriefCounts()
         return log
     }
 
+    func openFill(_ focus: FillFocus) {
+        fillFocus = focus
+        activeSheet = .fillForm
+    }
+
+    private func hold(_ commands: [FolioCommand], _ context: CommandContext) {
+        heldSteps = commands.isEmpty ? nil : HeldSteps(commands: commands, context: context)
+    }
+
+    /// Carries on after the person confirmed the step that was waiting.
+    func resumeHeldSteps() {
+        guard let held = heldSteps else { return }
+        heldSteps = nil
+        Task {
+            // Let the screen that was confirmed finish closing.
+            try? await Task.sleep(for: .milliseconds(450))
+            let log = await run(held.commands, context: held.context)
+            if !log.isEmpty { toast = .success(log.joined(separator: " · ")) }
+        }
+    }
+
+    /// The person backed out, so nothing after that step may run either.
+    func dropHeldSteps() {
+        guard heldSteps != nil else { return }
+        heldSteps = nil
+        toast = .info(String(localized: "Stopped there. The steps after it weren't done."))
+    }
+
     /// "account number" → account numbers; "my name" → the profile name;
     /// anything else is searched as written.
-    func redactionCandidates(matching target: String, profile: MeProfile) async -> [RedactionCandidate] {
+    func redactionCandidates(matching target: String, profile: MeProfile) async -> SafetyReport {
         let lower = target.lowercased()
         let kindWords: [(String, RedactionCandidate.Kind)] = [
-            ("social security", .idNumber), ("ssn", .idNumber), ("id number", .idNumber),
+            ("social security", .idNumber), ("ssn", .idNumber), ("id number", .idNumber), ("passport", .idNumber), ("身份证", .idNumber), ("护照", .idNumber), ("卡号", .cardNumber), ("账号", .accountNumber), ("账户", .accountNumber), ("电话", .phone), ("手机", .phone), ("邮箱", .email), ("地址", .address),
             ("card", .cardNumber), ("account", .accountNumber), ("e-mail", .email), ("email", .email),
             ("phone", .phone), ("address", .address), ("link", .url), ("url", .url),
         ]
@@ -1047,43 +1237,15 @@ final class EditorViewModel {
         if kinds.isEmpty, lower == "name" || lower == "my name", !profile.fullName.trimmed.isEmpty {
             term = profile.fullName.trimmed
         }
-        let document = self.document
-        let customTerms = kinds.isEmpty ? [term] : []
-        let found = await Task.detached(priority: .userInitiated) {
-            RedactionFinder.find(in: document, customTerms: customTerms)
-        }.value
-        return kinds.isEmpty ? found.filter { $0.kind == .custom } : found.filter { kinds.contains($0.kind) }
-    }
-
-    // MARK: - Share safely
-
-    /// Re-renders pages as images with retype patches burned in, so the text
-    /// under them is gone from the file, then OCR restores searchable text.
-    func burnInPatches(pages indices: [Int]) async {
-        guard !indices.isEmpty else { return }
-        beginBusy("Removing hidden text…", progress: 0)
-        defer { endBusy() }
-        var swaps: [PageSwap] = []
-        for (step, index) in indices.sorted().enumerated() {
-            guard let page = document.page(at: index) else { continue }
-            let image = await Task.detached(priority: .userInitiated) {
-                PDFService.render(page: page, scale: 200.0 / 72.0)
-            }.value
-            let lines = (try? await OCRService.recognize(image)) ?? []
-            let size = page.bounds(for: .mediaBox).size
-            guard let replacement = PDFService.imagePage(image.jpegBacked(quality: 0.85), size: size, lines: lines) else { continue }
-            swaps.append(PageSwap(index: index, old: page, new: replacement, carried: []))
-            busyProgress = Double(step + 1) / Double(indices.count)
-        }
-        guard !swaps.isEmpty else { return }
-        performSwaps(swaps, name: "Remove hidden text")
-    }
-
-    /// Shares a copy with edits locked in and hidden details removed.
-    func shareCleanCopy() async {
-        await saveNow()
-        let copy = ShareSafety.cleanCopy(of: document, title: record.name)
-        shareItem = writeTemporary(copy, name: record.name)
+        guard var report = await findPrivateText(terms: kinds.isEmpty ? [term] : []) else { return SafetyReport() }
+        report.candidates = report.candidates
+            .filter { kinds.isEmpty ? $0.kind == .custom : kinds.contains($0.kind) }
+            .map { candidate in
+                var chosen = candidate
+                chosen.isSelected = true
+                return chosen
+            }
+        return report
     }
 
     // MARK: - Busy state
@@ -1114,13 +1276,17 @@ final class EditorViewModel {
         saveTask?.cancel()
         saveTask = nil
         guard hasUnsavedChanges, !isSaving else { return }
+        guard !isRedrawing else {
+            scheduleSave()
+            return
+        }
         isSaving = true
         hasUnsavedChanges = false
         do {
             record = try await library.persist(document, for: record.id)
         } catch {
             hasUnsavedChanges = true
-            toast = .error("Couldn't save: \(error.localizedDescription)")
+            toast = .error(String(localized: "Couldn't save: \(error.localizedDescription)"))
         }
         isSaving = false
     }
@@ -1131,7 +1297,7 @@ final class EditorViewModel {
     }
 
     func revertToOriginal() async {
-        beginBusy("Restoring original…", progress: nil)
+        beginBusy(String(localized: "Restoring original…"), progress: nil)
         defer { endBusy() }
         do {
             let restored = try await library.revertToOriginal(record.id)
@@ -1144,48 +1310,10 @@ final class EditorViewModel {
             contentVersion += 1
             hasUnsavedChanges = false
             if let fresh = library.document(id: record.id) { record = fresh }
-            toast = .success("Original restored")
+            toast = .success(String(localized: "Original restored"))
             Haptics.success()
         } catch {
             toast = .error(error.localizedDescription)
         }
-    }
-
-    // MARK: - Sharing
-
-    func prepareShare(flattened: Bool) async {
-        await saveNow()
-        if flattened {
-            let copy = PDFService.flattenedCopy(of: document)
-            shareItem = writeTemporary(copy, name: "\(record.name) (flattened)")
-        } else {
-            do {
-                shareItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
-            } catch {
-                toast = .error(error.localizedDescription)
-            }
-        }
-    }
-
-    func prepareExportToFiles() async {
-        await saveNow()
-        do {
-            exportItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
-        } catch {
-            toast = .error(error.localizedDescription)
-        }
-    }
-
-    private func writeTemporary(_ document: PDFDocument, name: String) -> ShareItem? {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Share", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let safeName = name.replacingOccurrences(of: "/", with: "-")
-        let url = directory.appendingPathComponent("\(safeName).pdf")
-        try? FileManager.default.removeItem(at: url)
-        guard document.write(to: url) else {
-            toast = .error("The PDF couldn't be exported.")
-            return nil
-        }
-        return ShareItem(url: url, title: name)
     }
 }

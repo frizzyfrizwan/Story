@@ -30,7 +30,7 @@ struct DocumentBrief: Equatable {
 
     /// "Lease agreement · 3 pages"
     var headline: String {
-        let pages = pageCount == 1 ? "1 page" : "\(pageCount) pages"
+        let pages = pageCount == 1 ? String(localized: "1 page") : String(localized: "\(pageCount) pages")
         return "\(kind) · \(pages)"
     }
 
@@ -38,9 +38,9 @@ struct DocumentBrief: Equatable {
     var signLine: String? {
         guard !signPages.isEmpty else { return nil }
         let numbers = signPages.map { String($0 + 1) }
-        if numbers.count == 1 { return "Sign on page \(numbers[0])" }
-        let head = numbers.dropLast().joined(separator: ", ")
-        return "Sign on pages \(head) and \(numbers.last!)"
+        if numbers.count == 1 { return String(localized: "Sign on page \(numbers[0])") }
+        let head = numbers.dropLast().joined(separator: String(localized: "list.separator", defaultValue: ", ", comment: "Between page numbers in a list: 1, 2 and 3"))
+        return String(localized: "Sign on pages \(head) and \(numbers.last!)")
     }
 }
 
@@ -70,10 +70,11 @@ enum DocumentBriefer {
         let text = documentText(document)
         let firstPage = document.page(at: 0)?.string ?? ""
         // Everything "Fill it for me" offers you, signatures included.
-        let blanks = spots.filter { !$0.isLikelyForSomeoneElse }.count
-        var signPages = Set(spots.filter(\.field.isMark).map(\.pageIndex))
+        let roles = FormRoles(spots: spots)
+        let blanks = spots.filter { roles.owner(of: $0) != .someoneElse }.count
+        var signPages = Set(spots.filter { $0.field.isMark && roles.owner(of: $0) != .someoneElse }.map(\.pageIndex))
         for index in 0..<min(document.pageCount, 40) {
-            if let pageText = document.page(at: index)?.string?.lowercased(), pageText.contains("sign here") {
+            if let pageText = document.page(at: index)?.string?.lowercased(), pageText.contains("sign here") || pageText.contains("请签字") || pageText.contains("请签名") {
                 signPages.insert(index)
             }
         }
@@ -91,27 +92,27 @@ enum DocumentBriefer {
 
     // MARK: - Kind
 
-    private static let kindRules: [(kind: String, keywords: [String])] = [
-        ("Rental application", ["rental application"]),
-        ("Lease agreement", ["lease agreement", "residential lease", "rental agreement", "landlord", "tenant"]),
-        ("Invoice", ["invoice", "bill to", "amount due"]),
-        ("Statement", ["account statement", "statement period", "statement date", "closing balance"]),
-        ("Receipt", ["receipt", "thank you for your purchase", "order total"]),
-        ("Tax form", ["form w-9", "form w-4", "form 1040", "internal revenue service"]),
-        ("Insurance document", ["policyholder", "insurance policy", "deductible"]),
-        ("Medical form", ["patient information", "medical history", "physician"]),
-        ("Job application", ["employment application", "job application", "position applied"]),
-        ("Application form", ["application form", "application"]),
-        ("Contract", ["agreement", "contract", "terms and conditions", "hereinafter"]),
-        ("Letter", ["dear ", "sincerely", "kind regards"]),
+    private static let kindRules: [(kind: LocalizedStringResource, keywords: [String])] = [
+        ("Rental application", ["rental application", "租赁申请", "租房申请"]),
+        ("Lease agreement", ["lease agreement", "residential lease", "rental agreement", "landlord", "tenant", "租赁合同", "租房合同", "出租人", "承租人"]),
+        ("Invoice", ["invoice", "bill to", "amount due", "发票"]),
+        ("Statement", ["account statement", "statement period", "statement date", "closing balance", "对账单"]),
+        ("Receipt", ["receipt", "thank you for your purchase", "order total", "收据"]),
+        ("Tax form", ["form w-9", "form w-4", "form 1040", "internal revenue service", "纳税申报"]),
+        ("Insurance document", ["policyholder", "insurance policy", "deductible", "投保人", "保险单"]),
+        ("Medical form", ["patient information", "medical history", "physician", "病史", "患者信息"]),
+        ("Job application", ["employment application", "job application", "position applied", "求职申请", "应聘"]),
+        ("Application form", ["application form", "application", "申请表"]),
+        ("Contract", ["agreement", "contract", "terms and conditions", "hereinafter", "合同", "协议"]),
+        ("Letter", ["dear ", "sincerely", "kind regards", "此致"]),
     ]
 
     static func kind(for text: String, hasBlanks: Bool) -> String {
         let lower = text.prefix(6000).lowercased()
         for rule in kindRules where rule.keywords.contains(where: { lower.contains($0) }) {
-            return rule.kind
+            return String(localized: rule.kind)
         }
-        return hasBlanks ? "Form" : "Document"
+        return hasBlanks ? String(localized: "Form") : String(localized: "Document")
     }
 
     static func title(from firstPageText: String) -> String {

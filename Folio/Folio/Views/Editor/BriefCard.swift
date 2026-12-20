@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "What does this want from me?" A few lines at the top of a document:
-/// what it is, what's due, where to sign, what can be filled.
+/// "What does this want from me?" One line at the top of a document, with
+/// the next step as a button. It opens to show what's due and where to sign.
 struct BriefCard: View {
     let brief: DocumentBrief
     var onFill: () -> Void
@@ -9,31 +9,69 @@ struct BriefCard: View {
     var onAddToCalendar: (DocumentBrief.DueItem) -> Void
     var onDismiss: () -> Void
 
-    @State private var isExpanded = true
+    @State private var isExpanded = false
+
+    /// "5 blanks · sign on page 3"
+    private var shortLine: String {
+        var parts: [String] = []
+        if brief.blankCount > 0 {
+            parts.append(brief.blankCount == 1 ? String(localized: "1 blank") : String(localized: "\(brief.blankCount) blanks"))
+        }
+        if let signLine = brief.signLine { parts.append(signLine.lowercasedFirst) }
+        if let due = brief.dueItems.first {
+            parts.append(String(localized: "due \(due.date.formatted(date: .abbreviated, time: .omitted))"))
+        }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: brief.usedOnDeviceModel ? "sparkles" : "doc.text.magnifyingglass")
                     .foregroundStyle(Color.accentColor)
-                Text(brief.headline)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(brief.headline)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    if !isExpanded, !shortLine.isEmpty {
+                        Text(shortLine)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 4)
+                if !isExpanded, brief.blankCount > 0 {
+                    // A small pill, with a full 44-point area to tap.
+                    Button(action: onFill) {
+                        Text("Fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Color.accentColor))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Fill it for me")
+                }
                 Button {
                     withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(isExpanded ? "Collapse summary" : "Expand summary")
+                .accessibilityLabel(isExpanded ? "Show less" : "Show more")
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
@@ -51,17 +89,17 @@ struct BriefCard: View {
                     row(
                         symbol: "calendar",
                         text: "\(item.title) · \(item.date.formatted(date: .abbreviated, time: .omitted))",
-                        action: "Add to Calendar"
+                        action: String(localized: "Add to Calendar")
                     ) { onAddToCalendar(item) }
                 }
                 if let signLine = brief.signLine, let first = brief.signPages.first {
-                    row(symbol: "signature", text: signLine, action: "Go") { onGoToPage(first) }
+                    row(symbol: "signature", text: signLine, action: String(localized: "Go")) { onGoToPage(first) }
                 }
                 if brief.blankCount > 0 {
                     row(
                         symbol: "text.badge.checkmark",
-                        text: brief.blankCount == 1 ? "1 blank to fill" : "\(brief.blankCount) blanks to fill",
-                        action: "Fill it for me",
+                        text: brief.blankCount == 1 ? String(localized: "1 blank to fill") : String(localized: "\(brief.blankCount) blanks to fill"),
+                        action: String(localized: "Fill it for me"),
                         prominent: true,
                         perform: onFill
                     )
@@ -69,7 +107,7 @@ struct BriefCard: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, isExpanded ? 10 : 2)
         .floatingSurface(radius: 18)
         .padding(.horizontal, 12)
         .padding(.top, 6)
