@@ -1,0 +1,5768 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    " ": {},
+    "%@ a year": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每年 %@"
+          }
+        }
+      }
+    },
+    "%@ free, then renews every year until you cancel.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@免费，之后每年自动续订，直到你取消。"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "%@ · page %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · page %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@ · 第 %2$lld 页"
+          }
+        }
+      }
+    },
+    "%@ · Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ · Pro"
+          }
+        }
+      }
+    },
+    "%@, %lld pages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$lld pages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@，%2$lld 页"
+          }
+        }
+      }
+    },
+    "%@, page %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, page %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@，第 %2$lld 页"
+          }
+        }
+      }
+    },
+    "%@, practice form, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, practice form, %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@，练习表格，%2$@"
+          }
+        }
+      }
+    },
+    "%@, stays blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@，留空"
+          }
+        }
+      }
+    },
+    "%@, will be filled with %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, will be filled with %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%1$@，将填入：%2$@"
+          }
+        }
+      }
+    },
+    "%@, will be signed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@，将签名"
+          }
+        }
+      }
+    },
+    "%lld": {},
+    "%lld account numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个账户号码"
+          }
+        }
+      }
+    },
+    "%lld answers added": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已添加 %lld 项填写内容"
+          }
+        }
+      }
+    },
+    "%lld blacked out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已遮盖 %lld 处"
+          }
+        }
+      }
+    },
+    "%lld blacked out. Some pages can't be searched any more.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已遮盖 %lld 处。部分页面已无法搜索。"
+          }
+        }
+      }
+    },
+    "%lld blanks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个空白处"
+          }
+        }
+      }
+    },
+    "%lld blanks left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "还剩 %lld 个空白处"
+          }
+        }
+      }
+    },
+    "%lld blanks to fill": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个空白处待填写"
+          }
+        }
+      }
+    },
+    "%lld boxes drawn. Change them": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已绘制 %lld 个方框，轻点以更改"
+          }
+        }
+      }
+    },
+    "%lld card numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个卡号"
+          }
+        }
+      }
+    },
+    "%lld days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 天"
+          }
+        }
+      }
+    },
+    "%lld documents imported": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已导入 %lld 个文稿"
+          }
+        }
+      }
+    },
+    "%lld email addresses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个电子邮件地址"
+          }
+        }
+      }
+    },
+    "%lld for someone else": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 处由他人填写"
+          }
+        }
+      }
+    },
+    "%lld ID numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个证件号码"
+          }
+        }
+      }
+    },
+    "%lld links": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个链接"
+          }
+        }
+      }
+    },
+    "%lld months": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个月"
+          }
+        }
+      }
+    },
+    "%lld of your words": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个自定词语"
+          }
+        }
+      }
+    },
+    "%lld of yours stay blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你有 %lld 处将留空"
+          }
+        }
+      }
+    },
+    "%lld pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 页"
+          }
+        }
+      }
+    },
+    "%lld phone numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个电话号码"
+          }
+        }
+      }
+    },
+    "%lld private numbers found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "找到 %lld 个隐私号码"
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已选择 %lld 项"
+          }
+        }
+      }
+    },
+    "%lld still blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仍有 %lld 个空白处"
+          }
+        }
+      }
+    },
+    "%lld street addresses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 个街道地址"
+          }
+        }
+      }
+    },
+    "%lld unclear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 处不确定"
+          }
+        }
+      }
+    },
+    "%lld weeks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 周"
+          }
+        }
+      }
+    },
+    "%lld years": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%lld 年"
+          }
+        }
+      }
+    },
+    "1 account number": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个账户号码"
+          }
+        }
+      }
+    },
+    "1 answer added": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已添加 1 项填写内容"
+          }
+        }
+      }
+    },
+    "1 blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个空白处"
+          }
+        }
+      }
+    },
+    "1 blank left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "还剩 1 个空白处"
+          }
+        }
+      }
+    },
+    "1 blank to fill": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个空白处待填写"
+          }
+        }
+      }
+    },
+    "1 card number": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个卡号"
+          }
+        }
+      }
+    },
+    "1 day": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 天"
+          }
+        }
+      }
+    },
+    "1 email address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个电子邮件地址"
+          }
+        }
+      }
+    },
+    "1 ID number": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个证件号码"
+          }
+        }
+      }
+    },
+    "1 link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个链接"
+          }
+        }
+      }
+    },
+    "1 month": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个月"
+          }
+        }
+      }
+    },
+    "1 of your words": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个自定词语"
+          }
+        }
+      }
+    },
+    "1 of yours stays blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你有 1 处将留空"
+          }
+        }
+      }
+    },
+    "1 page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 页"
+          }
+        }
+      }
+    },
+    "1 phone number": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个电话号码"
+          }
+        }
+      }
+    },
+    "1 private number found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "找到 1 个隐私号码"
+          }
+        }
+      }
+    },
+    "1 still blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仍有 1 个空白处"
+          }
+        }
+      }
+    },
+    "1 street address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 个街道地址"
+          }
+        }
+      }
+    },
+    "1 week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 周"
+          }
+        }
+      }
+    },
+    "1 year": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "1 年"
+          }
+        }
+      }
+    },
+    "A clean PDF from your camera": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用相机生成清晰的 PDF"
+          }
+        }
+      }
+    },
+    "A form wasn't filled right": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "表格填写有误"
+          }
+        }
+      }
+    },
+    "A name or word to redact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要遮盖的名字或词语"
+          }
+        }
+      }
+    },
+    "A4": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A4"
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "关于"
+          }
+        }
+      }
+    },
+    "Account numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "账户号码"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加"
+          }
+        }
+      }
+    },
+    "Add %lld answers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加 %lld 项填写内容"
+          }
+        }
+      }
+    },
+    "Add 1 answer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加 1 项填写内容"
+          }
+        }
+      }
+    },
+    "Add document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加文稿"
+          }
+        }
+      }
+    },
+    "Add more signatures from Sign in any document.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "可在任意文稿中通过“签名”添加更多签名。"
+          }
+        }
+      }
+    },
+    "Add pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加页面"
+          }
+        }
+      }
+    },
+    "Add text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加文字"
+          }
+        }
+      }
+    },
+    "Add to Calendar": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加到日历"
+          }
+        }
+      }
+    },
+    "Add your details once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "只需添加一次你的资料"
+          }
+        }
+      }
+    },
+    "Add your initials in My details first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请先在“我的资料”中添加姓名缩写"
+          }
+        }
+      }
+    },
+    "Add your name to make initials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "添加姓名以生成姓名缩写"
+          }
+        }
+      }
+    },
+    "Added a blank page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已添加空白页"
+          }
+        }
+      }
+    },
+    "Adding pages…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在添加页面…"
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "地址"
+          }
+        }
+      }
+    },
+    "Agent or representative": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "代理人或代表"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "全选"
+          }
+        }
+      }
+    },
+    "Also in Folio Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio Pro 还包括"
+          }
+        }
+      }
+    },
+    "Also in this file: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此文件中还有：%@"
+          }
+        }
+      }
+    },
+    "Also on some forms": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "部分表格还会用到"
+          }
+        }
+      }
+    },
+    "An idea": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "建议"
+          }
+        }
+      }
+    },
+    "Another contact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "其他联系人"
+          }
+        }
+      }
+    },
+    "Answer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填写内容"
+          }
+        }
+      }
+    },
+    "Anyone you send this to can read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "收件人都能看到"
+          }
+        }
+      }
+    },
+    "Apple Pencil draws · Finger scrolls": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Pencil 绘图 · 手指滚动"
+          }
+        }
+      }
+    },
+    "Applicant": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "申请人"
+          }
+        }
+      }
+    },
+    "Application form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "申请表"
+          }
+        }
+      }
+    },
+    "Ask": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "问问"
+          }
+        }
+      }
+    },
+    "Ask Folio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "问问 Folio"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "Black out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖"
+          }
+        }
+      }
+    },
+    "Black out %@, %@, page %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Black out %1$@, %2$@, page %3$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖“%1$@”，%2$@，第 %3$lld 页"
+          }
+        }
+      }
+    },
+    "Black out %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖 %lld 处"
+          }
+        }
+      }
+    },
+    "Black out %lld and make the copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖 %lld 处并生成副本"
+          }
+        }
+      }
+    },
+    "Black out %lld items?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要遮盖 %lld 项吗？"
+          }
+        }
+      }
+    },
+    "Black out 1 item?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要遮盖 1 项吗？"
+          }
+        }
+      }
+    },
+    "Black out for good": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "彻底遮盖"
+          }
+        }
+      }
+    },
+    "Black out private text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖隐私信息"
+          }
+        }
+      }
+    },
+    "Black out something yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自己遮盖内容"
+          }
+        }
+      }
+    },
+    "Blacked out %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已遮盖 %lld 处"
+          }
+        }
+      }
+    },
+    "Blacked out %lld. Some pages couldn't be read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已遮盖 %lld 处。部分页面无法读取"
+          }
+        }
+      }
+    },
+    "Blacking out…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在遮盖…"
+          }
+        }
+      }
+    },
+    "Blacking these out for you is part of Folio Pro. You can draw boxes over anything yourself for free.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "由 Folio 帮你遮盖这些内容属于 Folio Pro 功能。你也可以免费自己画框盖住任何内容。"
+          }
+        }
+      }
+    },
+    "Blank document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "空白文稿"
+          }
+        }
+      }
+    },
+    "Blank page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "空白页"
+          }
+        }
+      }
+    },
+    "Blue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "蓝色"
+          }
+        }
+      }
+    },
+    "Bold": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "粗体"
+          }
+        }
+      }
+    },
+    "Borrower": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "借款人"
+          }
+        }
+      }
+    },
+    "Box %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "方框 %lld"
+          }
+        }
+      }
+    },
+    "Buy once for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "以 %@ 一次性购买"
+          }
+        }
+      }
+    },
+    "Buyer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "买方"
+          }
+        }
+      }
+    },
+    "Buying or restoring Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "购买或恢复 Pro"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "Cancel any time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "可随时取消。"
+          }
+        }
+      }
+    },
+    "Card numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "卡号"
+          }
+        }
+      }
+    },
+    "Change something": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "修改内容"
+          }
+        }
+      }
+    },
+    "Check each answer. Everything Folio adds can be undone, and your original file is kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请检查每项填写内容。Folio 添加的所有内容都可以撤销，原始文件也会保留。"
+          }
+        }
+      }
+    },
+    "Check it before you send it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发送前先检查"
+          }
+        }
+      }
+    },
+    "Check these pages yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请自行检查这些页面"
+          }
+        }
+      }
+    },
+    "Check where to sign": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "检查签名位置"
+          }
+        }
+      }
+    },
+    "Checking every page…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在检查每一页…"
+          }
+        }
+      }
+    },
+    "Choose…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "选择…"
+          }
+        }
+      }
+    },
+    "City": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "城市"
+          }
+        }
+      }
+    },
+    "Clear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "清除"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Close this and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请关闭后重试。"
+          }
+        }
+      }
+    },
+    "Co-applicant": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "共同申请人"
+          }
+        }
+      }
+    },
+    "Company": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "公司"
+          }
+        }
+      }
+    },
+    "Contact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "联系方式"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "Continue with free": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "继续使用免费版"
+          }
+        }
+      }
+    },
+    "Contract": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "合同"
+          }
+        }
+      }
+    },
+    "Couldn't create PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法创建 PDF"
+          }
+        }
+      }
+    },
+    "Couldn't open document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法打开文稿"
+          }
+        }
+      }
+    },
+    "Couldn't restore": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法恢复"
+          }
+        }
+      }
+    },
+    "Couldn't save signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法保存签名"
+          }
+        }
+      }
+    },
+    "Couldn't save: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法存储：%@"
+          }
+        }
+      }
+    },
+    "Country": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "国家/地区"
+          }
+        }
+      }
+    },
+    "Cover the original text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "盖住原来的文字"
+          }
+        }
+      }
+    },
+    "Cover the whole page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖整页"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "创建"
+          }
+        }
+      }
+    },
+    "Create a signature first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请先创建签名"
+          }
+        }
+      }
+    },
+    "Create signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "创建签名"
+          }
+        }
+      }
+    },
+    "Create your signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "创建你的签名"
+          }
+        }
+      }
+    },
+    "Created": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "创建时间"
+          }
+        }
+      }
+    },
+    "Creating PDF…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在生成 PDF…"
+          }
+        }
+      }
+    },
+    "Customer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "客户"
+          }
+        }
+      }
+    },
+    "Date of birth": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "出生日期"
+          }
+        }
+      }
+    },
+    "Date of birth (MM/DD/YYYY)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "出生日期（月/日/年）"
+          }
+        }
+      }
+    },
+    "Debug": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "调试"
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "删除"
+          }
+        }
+      }
+    },
+    "Delete %lld pages?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要删除 %lld 页吗？"
+          }
+        }
+      }
+    },
+    "Delete page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "删除页面"
+          }
+        }
+      }
+    },
+    "Delete pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "删除页面"
+          }
+        }
+      }
+    },
+    "Delete text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "删除文字"
+          }
+        }
+      }
+    },
+    "Delete this page?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要删除此页吗？"
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要删除“%@”吗？"
+          }
+        }
+      }
+    },
+    "Deleted %lld pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已删除 %lld 页"
+          }
+        }
+      }
+    },
+    "Deleted 1 page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已删除 1 页"
+          }
+        }
+      }
+    },
+    "Do it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "执行"
+          }
+        }
+      }
+    },
+    "Document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "文稿"
+          }
+        }
+      }
+    },
+    "Document info": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "文稿信息"
+          }
+        }
+      }
+    },
+    "Document name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "文稿名称"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "Double-tap to change it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "连按两下以更改"
+          }
+        }
+      }
+    },
+    "Double-tap to remove it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "连按两下以移除"
+          }
+        }
+      }
+    },
+    "Drag over anything to cover it in the copy. Tap a box to remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在任意内容上拖动，即可在副本中将其遮盖。轻点方框可将其移除。"
+          }
+        }
+      }
+    },
+    "Drag to move · Pinch to resize": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "拖动以移动 · 捏合以调整大小"
+          }
+        }
+      }
+    },
+    "Drag your signature into place, pinch to resize, then tap Place.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "将签名拖到合适位置，双指缩放调整大小，然后轻点“放置”。"
+          }
+        }
+      }
+    },
+    "Draw or type one once and place it on any page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "手写或输入一次，即可放到任意页面上。"
+          }
+        }
+      }
+    },
+    "Draw with finger": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "用手指绘图"
+          }
+        }
+      }
+    },
+    "Draw with one finger. Scroll with two.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "单指绘制，双指滚动。"
+          }
+        }
+      }
+    },
+    "due %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "截止日期 %@"
+          }
+        }
+      }
+    },
+    "Duplicate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "复制"
+          }
+        }
+      }
+    },
+    "Duplicate page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "复制页面"
+          }
+        }
+      }
+    },
+    "Duplicated": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已复制"
+          }
+        }
+      }
+    },
+    "Edit a PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "编辑 PDF"
+          }
+        }
+      }
+    },
+    "Edit text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "编辑文字"
+          }
+        }
+      }
+    },
+    "Email": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "电子邮件"
+          }
+        }
+      }
+    },
+    "Email addresses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "电子邮件地址"
+          }
+        }
+      }
+    },
+    "Employee": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "员工"
+          }
+        }
+      }
+    },
+    "Employer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "雇主"
+          }
+        }
+      }
+    },
+    "Erase": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "抹掉"
+          }
+        }
+      }
+    },
+    "Erase my details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "抹掉我的资料"
+          }
+        }
+      }
+    },
+    "Erase your details from Folio?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要从 Folio 中抹掉你的资料吗？"
+          }
+        }
+      }
+    },
+    "Eraser": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "橡皮擦"
+          }
+        }
+      }
+    },
+    "Every edit made in Folio will be discarded. This can't be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 Folio 中所做的所有编辑都将被丢弃。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Every note is read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每条反馈我们都会阅读。"
+          }
+        }
+      }
+    },
+    "Every page already has selectable text.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每一页都已有可选择的文字。"
+          }
+        }
+      }
+    },
+    "Everything stays on this device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "所有内容都保留在此设备上"
+          }
+        }
+      }
+    },
+    "Everything you add stays on this iPhone. No account, no uploads.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你添加的所有内容都保留在此 iPhone 上。无需账户，不会上传。"
+          }
+        }
+      }
+    },
+    "Export editable file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "导出可编辑文件"
+          }
+        }
+      }
+    },
+    "Export the editable file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "导出可编辑文件"
+          }
+        }
+      }
+    },
+    "Export the editable file?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要导出可编辑文件吗？"
+          }
+        }
+      }
+    },
+    "Fill": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填写"
+          }
+        }
+      }
+    },
+    "Fill & sign": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填表签名"
+          }
+        }
+      }
+    },
+    "Fill form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填写表格"
+          }
+        }
+      }
+    },
+    "Fill it for me": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "帮我填写"
+          }
+        }
+      }
+    },
+    "Fill it for me, Ask Folio, OCR and Smart Redact are unlocked.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“帮我填写”、“问问 Folio”、OCR 和“智能遮盖”已解锁。"
+          }
+        }
+      }
+    },
+    "Fill it for me, Ask Folio, Smart Redact and more.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“帮我填写”、“问问 Folio”、“智能遮盖”等功能。"
+          }
+        }
+      }
+    },
+    "Fill this in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填写此项"
+          }
+        }
+      }
+    },
+    "Filling in as": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "填写身份"
+          }
+        }
+      }
+    },
+    "Find in document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在文稿中查找"
+          }
+        }
+      }
+    },
+    "First name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "名"
+          }
+        }
+      }
+    },
+    "Folio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio"
+          }
+        }
+      }
+    },
+    "Folio %@ · %@ · %@ %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Folio %1$@ · %2$@ · %3$@ %4$@ · %5$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio %1$@ · %2$@ · %3$@ %4$@ · %5$@"
+          }
+        }
+      }
+    },
+    "Folio can miss things. Add a word above, or draw boxes over anything when you share.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 可能会有遗漏。你可以在上方添加词语，或在分享时自己画框遮盖任何内容。"
+          }
+        }
+      }
+    },
+    "Folio can miss things. You'll see the exact copy before you send it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 可能会有遗漏。发送前你会看到副本的实际内容。"
+          }
+        }
+      }
+    },
+    "Folio can't tell whose line this is. Only fill it if it's yours.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 无法判断这一栏属于谁。请仅在确认是你的栏时填写。"
+          }
+        }
+      }
+    },
+    "Folio checked the finished copy and something you asked to remove could still be there. The copy was deleted.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 检查了生成的副本，发现你要求移除的内容可能仍在其中。副本已删除。"
+          }
+        }
+      }
+    },
+    "Folio couldn't find readable text in this picture or drawing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 未能在此图片或绘图中找到可识别的文字。"
+          }
+        }
+      }
+    },
+    "Folio couldn't open this document to copy it. No file was made.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 无法打开此文稿进行复制。未生成任何文件。"
+          }
+        }
+      }
+    },
+    "Folio couldn't open this page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 无法打开此页。"
+          }
+        }
+      }
+    },
+    "Folio couldn't reach the App Store. Check your connection, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 无法连接 App Store。请检查网络连接，然后重试。"
+          }
+        }
+      }
+    },
+    "Folio couldn't read all of these pages, so it can't tell you what's on them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 无法完整读取这些页面，因此无法告诉你其中有什么内容。"
+          }
+        }
+      }
+    },
+    "Folio didn't catch that. Try saying it like one of these:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 没明白你的意思。试试这样说："
+          }
+        }
+      }
+    },
+    "Folio feedback: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 反馈：%@"
+          }
+        }
+      }
+    },
+    "Folio fills in your details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 帮你填写资料"
+          }
+        }
+      }
+    },
+    "Folio found no line for this on page %lld. Drag it where it belongs, then tap Place.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 未在第 %lld 页找到对应的栏。请将其拖到正确位置，然后轻点“放置”。"
+          }
+        }
+      }
+    },
+    "Folio has no servers. Documents, signatures and text recognition never leave your iPhone or iPad.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 没有服务器。文稿、签名和文字识别从不离开你的 iPhone 或 iPad。"
+          }
+        }
+      }
+    },
+    "Folio keeps your details and signature off other people's lines.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 不会把你的资料和签名填到别人的栏里。"
+          }
+        }
+      }
+    },
+    "Folio kept the file exactly as it was imported. Restoring it discards every edit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 原样保留了导入时的文件。恢复后将丢弃所有编辑。"
+          }
+        }
+      }
+    },
+    "Folio looks for common patterns and can miss things. Look over the copy before you send it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会查找常见格式，但可能会有遗漏。发送前请检查一遍副本。"
+          }
+        }
+      }
+    },
+    "Folio looks for email addresses, phone numbers, street addresses, card, account and ID numbers. It can miss things, so look over the pages too.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会查找电子邮件地址、电话号码、街道地址、卡号、账户号码和证件号码。它可能会有遗漏，所以也请自己查看一遍页面。"
+          }
+        }
+      }
+    },
+    "Folio looks for ID, card, account and phone numbers and emails. You choose what to black out for good.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会查找证件号码、卡号、账户号码、电话号码和电子邮件地址。由你决定要彻底遮盖哪些内容。"
+          }
+        }
+      }
+    },
+    "Folio looks for labels like Name, Date and Signature. To type anywhere, use Text in the dock.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会查找“姓名”、“日期”和“签名”等标签。要在任意位置输入，请使用工具栏中的“文本”。"
+          }
+        }
+      }
+    },
+    "Folio looks for the blanks on a form and puts your saved details in them. You check every answer before anything is added.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会查找表格上的空白处，并填入你保存的资料。添加任何内容前，你都会先逐项检查填写内容。"
+          }
+        }
+      }
+    },
+    "Folio Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio Pro"
+          }
+        }
+      }
+    },
+    "Folio Pro is active": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio Pro 已启用"
+          }
+        }
+      }
+    },
+    "Folio Pro is back on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio Pro 已重新启用。"
+          }
+        }
+      }
+    },
+    "Folio Pro isn't on sale right now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "目前无法购买 Folio Pro"
+          }
+        }
+      }
+    },
+    "Folio reads the file the way the person you send it to could.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会像收件人那样读取这个文件。"
+          }
+        }
+      }
+    },
+    "Folio uses these to fill in forms. They stay on this phone and are never sent anywhere.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 会用这些信息填写表格。它们保留在此手机上，从不发送到任何地方。"
+          }
+        }
+      }
+    },
+    "Folio will": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio 将执行"
+          }
+        }
+      }
+    },
+    "For %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "由%@填写"
+          }
+        }
+      }
+    },
+    "For example": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "例如"
+          }
+        }
+      }
+    },
+    "Form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "表格"
+          }
+        }
+      }
+    },
+    "Forms usually need these. They're listed in case you'd rather leave some out.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "表格通常需要这些信息。列在这里，方便你决定是否去掉其中一些。"
+          }
+        }
+      }
+    },
+    "Free for %@, then %@ a year. Cancel any time.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Free for %1$@, then %2$@ a year. Cancel any time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "免费试用 %1$@，之后每年 %2$@。可随时取消。"
+          }
+        }
+      }
+    },
+    "From %@ in Folio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "来自 Folio 中的“%@”"
+          }
+        }
+      }
+    },
+    "From another PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "从其他 PDF"
+          }
+        }
+      }
+    },
+    "From Photos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "从“照片”"
+          }
+        }
+      }
+    },
+    "Full name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "姓名"
+          }
+        }
+      }
+    },
+    "Getting prices from the App Store…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在从 App Store 获取价格…"
+          }
+        }
+      }
+    },
+    "Give an image-only PDF real text, read on your device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "为纯图片 PDF 添加真正的文字，在你的设备上完成识别。"
+          }
+        }
+      }
+    },
+    "Go": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "前往"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "绿色"
+          }
+        }
+      }
+    },
+    "Guarantor": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "担保人"
+          }
+        }
+      }
+    },
+    "Help": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "帮助"
+          }
+        }
+      }
+    },
+    "Help and feedback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "帮助与反馈"
+          }
+        }
+      }
+    },
+    "Hide summary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐藏摘要"
+          }
+        }
+      }
+    },
+    "Highlight": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "高亮"
+          }
+        }
+      }
+    },
+    "Highlighter": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "荧光笔"
+          }
+        }
+      }
+    },
+    "ID numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "证件号码"
+          }
+        }
+      }
+    },
+    "ID, card or account numbers that could be used by someone else.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "可能被他人利用的证件号码、卡号或账户号码。"
+          }
+        }
+      }
+    },
+    "Import PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "导入 PDF"
+          }
+        }
+      }
+    },
+    "Imported": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "导入"
+          }
+        }
+      }
+    },
+    "Importing…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在导入…"
+          }
+        }
+      }
+    },
+    "In Folio Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Folio Pro 包括"
+          }
+        }
+      }
+    },
+    "Include app and iOS version": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "附上 App 和 iOS 版本"
+          }
+        }
+      }
+    },
+    "Initialed “%@” on page %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Initialed “%1$@” on page %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已在第 %2$lld 页的“%1$@”处签署姓名缩写"
+          }
+        }
+      }
+    },
+    "Initials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "姓名缩写"
+          }
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "墨水"
+          }
+        }
+      }
+    },
+    "Insert blank page after": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在后面插入空白页"
+          }
+        }
+      }
+    },
+    "Insurance document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保险文件"
+          }
+        }
+      }
+    },
+    "Invoice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发票"
+          }
+        }
+      }
+    },
+    "It opens in Mail so you can read it before sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "它会在 Mail 中打开，你可以在发送前先看一遍。"
+          }
+        }
+      }
+    },
+    "It's under a box or edit, or outside the page. The copy leaves it out by turning those pages into pictures.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这些文字位于方框或编辑内容下方，或在页面范围之外。副本会将这些页面转为图片，从而去掉这些文字。"
+          }
+        }
+      }
+    },
+    "Job application": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "求职申请"
+          }
+        }
+      }
+    },
+    "Job title": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "职位"
+          }
+        }
+      }
+    },
+    "Keep more than one signature or set of initials, ready to place.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保存多个签名或姓名缩写，随时可以放置。"
+          }
+        }
+      }
+    },
+    "Kept every page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保留了所有页面"
+          }
+        }
+      }
+    },
+    "Label, e.g. Signature or Initials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "标签，例如“签名”或“姓名缩写”"
+          }
+        }
+      }
+    },
+    "Landlord": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "房东"
+          }
+        }
+      }
+    },
+    "Last name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "姓"
+          }
+        }
+      }
+    },
+    "Lease agreement": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "租赁合同"
+          }
+        }
+      }
+    },
+    "Leave %@ blank": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "将“%@”留空"
+          }
+        }
+      }
+    },
+    "Letter": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "信函"
+          }
+        }
+      }
+    },
+    "Lifetime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "永久"
+          }
+        }
+      }
+    },
+    "Links": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "链接"
+          }
+        }
+      }
+    },
+    "List": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "列表"
+          }
+        }
+      }
+    },
+    "list.separator": {
+      "comment": "Between page numbers in a list: 1, 2 and 3",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "、"
+          }
+        }
+      }
+    },
+    "Make the copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "生成副本"
+          }
+        }
+      }
+    },
+    "Makes the PDF searchable and its text selectable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "让 PDF 可以搜索，文字可以选择。"
+          }
+        }
+      }
+    },
+    "Making the copy…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在生成副本…"
+          }
+        }
+      }
+    },
+    "Manage subscription": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "管理订阅"
+          }
+        }
+      }
+    },
+    "Mark": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "标注"
+          }
+        }
+      }
+    },
+    "Marking up": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "标记"
+          }
+        }
+      }
+    },
+    "Match scan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "匹配扫描"
+          }
+        }
+      }
+    },
+    "Medical form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "医疗表格"
+          }
+        }
+      }
+    },
+    "Merge": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "合并"
+          }
+        }
+      }
+    },
+    "Method": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "方式"
+          }
+        }
+      }
+    },
+    "Modified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "修改时间"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "更多"
+          }
+        }
+      }
+    },
+    "Move the signature over a page first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请先将签名移到页面上。"
+          }
+        }
+      }
+    },
+    "My details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "我的资料"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "名称"
+          }
+        }
+      }
+    },
+    "New": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "新建"
+          }
+        }
+      }
+    },
+    "New signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "新签名"
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "下一步"
+          }
+        }
+      }
+    },
+    "Next match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "下一个匹配项"
+          }
+        }
+      }
+    },
+    "Next page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "下一页"
+          }
+        }
+      }
+    },
+    "No blanks found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到空白处"
+          }
+        }
+      }
+    },
+    "No file was made": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未生成文件"
+          }
+        }
+      }
+    },
+    "No ID, card or account numbers found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到证件号码、卡号或账户号码"
+          }
+        }
+      }
+    },
+    "No ID, card or account numbers found on the pages Folio could read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 Folio 能读取的页面上未找到证件号码、卡号或账户号码"
+          }
+        }
+      }
+    },
+    "No matches found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到匹配项"
+          }
+        }
+      }
+    },
+    "No readable text was found.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到可识别的文字。"
+          }
+        }
+      }
+    },
+    "No signatures yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "还没有签名"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "全不选"
+          }
+        }
+      }
+    },
+    "Not finished": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未完成"
+          }
+        }
+      }
+    },
+    "Notary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "公证人"
+          }
+        }
+      }
+    },
+    "Nothing to restore": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "没有可恢复的购买项目"
+          }
+        }
+      }
+    },
+    "Office use only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仅供工作人员填写"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "好"
+          }
+        }
+      }
+    },
+    "On the page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在页面上"
+          }
+        }
+      }
+    },
+    "One finger draws · Two fingers scroll": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "单指绘图 · 双指滚动"
+          }
+        }
+      }
+    },
+    "One finger draws, two fingers scroll.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "单指绘图，双指滚动。"
+          }
+        }
+      }
+    },
+    "One payment. No subscription.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "一次付费，无需订阅。"
+          }
+        }
+      }
+    },
+    "Only Apple Pencil draws. Fingers scroll.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "仅 Apple Pencil 可绘图，手指用于滚动。"
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "打开"
+          }
+        }
+      }
+    },
+    "Opening…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在打开…"
+          }
+        }
+      }
+    },
+    "Orange": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "橙色"
+          }
+        }
+      }
+    },
+    "Original restored": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已恢复原始文件"
+          }
+        }
+      }
+    },
+    "Owner": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "所有人"
+          }
+        }
+      }
+    },
+    "Page %@ couldn't be read, so its blanks aren't listed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页无法读取，因此未列出其中的空白处。"
+          }
+        }
+      }
+    },
+    "Page %@ has text that's in the file but not on view.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页有存在于文件中但看不见的文字。"
+          }
+        }
+      }
+    },
+    "Page %@ is a picture now, so nothing hidden is left in it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页现在是图片，其中不再有隐藏的内容。"
+          }
+        }
+      }
+    },
+    "Page %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %lld 页"
+          }
+        }
+      }
+    },
+    "Page %lld couldn't be blacked out, so nothing was changed. Try again, or black it out by hand when you share.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %lld 页无法遮盖，因此未做任何更改。请重试，或在分享时手动遮盖。"
+          }
+        }
+      }
+    },
+    "Page %lld couldn't be filled in, so nothing was changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %lld 页无法填写，因此未做任何更改。"
+          }
+        }
+      }
+    },
+    "Page %lld couldn't be prepared, so Folio stopped. No file was made, and your document hasn't changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %lld 页无法处理，因此 Folio 已停止。未生成文件，你的文稿也没有更改。"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Page %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %1$lld 页，共 %2$lld 页"
+          }
+        }
+      }
+    },
+    "Page size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "页面尺寸"
+          }
+        }
+      }
+    },
+    "Page takes the shape of what you scanned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "页面形状与扫描内容一致"
+          }
+        }
+      }
+    },
+    "Pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "页面"
+          }
+        }
+      }
+    },
+    "Pages %@ are pictures now, so nothing hidden is left in them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页现在是图片，其中不再有隐藏的内容。"
+          }
+        }
+      }
+    },
+    "Pages %@ couldn't be read, so their blanks aren't listed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页无法读取，因此未列出其中的空白处。"
+          }
+        }
+      }
+    },
+    "Pages %@ have text that's in the file but not on view.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "第 %@ 页有存在于文件中但看不见的文字。"
+          }
+        }
+      }
+    },
+    "Pages without selectable text are scanned on your device and given an invisible text layer. The page's look doesn't change.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "没有可选文字的页面会在你的设备上进行识别，并添加不可见的文字层。页面外观不会改变。"
+          }
+        }
+      }
+    },
+    "Paints a white patch behind the new text.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在新文字下方铺一块白色底。"
+          }
+        }
+      }
+    },
+    "Parent or guardian": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "父母或监护人"
+          }
+        }
+      }
+    },
+    "Party A": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "甲方"
+          }
+        }
+      }
+    },
+    "Party B": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "乙方"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "密码"
+          }
+        }
+      }
+    },
+    "Password required": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "需要密码"
+          }
+        }
+      }
+    },
+    "Patient": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "患者"
+          }
+        }
+      }
+    },
+    "Payment is charged to your Apple Account. The yearly plan renews automatically unless you cancel at least 24 hours before the period ends. Manage or cancel in Settings › Apple Account › Subscriptions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "将通过你的 Apple 账户付款。除非在当前周期结束前至少 24 小时取消，否则按年方案将自动续订。可在“设置”›“Apple 账户”›“订阅”中管理或取消。"
+          }
+        }
+      }
+    },
+    "Pen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "钢笔"
+          }
+        }
+      }
+    },
+    "Phone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "电话"
+          }
+        }
+      }
+    },
+    "Phone numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "电话号码"
+          }
+        }
+      }
+    },
+    "Photos to PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "照片转 PDF"
+          }
+        }
+      }
+    },
+    "Pick pictures of paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "选取纸质文件的照片"
+          }
+        }
+      }
+    },
+    "Pink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "粉色"
+          }
+        }
+      }
+    },
+    "Place": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "放置"
+          }
+        }
+      }
+    },
+    "Please leave out personal details and anything from your documents. Folio never attaches files.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请勿填写个人信息或文稿中的任何内容。Folio 从不附加文件。"
+          }
+        }
+      }
+    },
+    "Practice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "练习"
+          }
+        }
+      }
+    },
+    "Pre-selects OCR when reviewing a scan.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "查看扫描件时预先选择 OCR。"
+          }
+        }
+      }
+    },
+    "Preview of the copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "副本预览"
+          }
+        }
+      }
+    },
+    "Previous match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "上一个匹配项"
+          }
+        }
+      }
+    },
+    "Previous page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "上一页"
+          }
+        }
+      }
+    },
+    "Prices couldn't be loaded": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法载入价格"
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐私"
+          }
+        }
+      }
+    },
+    "Privacy Policy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐私政策"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "隐私政策"
+          }
+        }
+      }
+    },
+    "PRO": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "PRO"
+          }
+        }
+      }
+    },
+    "Pro feature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pro 功能"
+          }
+        }
+      }
+    },
+    "Protect & share": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保护与分享"
+          }
+        }
+      }
+    },
+    "Purchase didn't go through": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "购买未完成"
+          }
+        }
+      }
+    },
+    "Purchase not confirmed yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "购买尚未确认"
+          }
+        }
+      }
+    },
+    "Purchases are turned off on this device. Check Screen Time in Settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此设备已关闭购买功能。请在“设置”中检查“屏幕使用时间”。"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "紫色"
+          }
+        }
+      }
+    },
+    "Quick help with long forms, scans and private details.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "快速处理长表格、扫描件和隐私信息。"
+          }
+        }
+      }
+    },
+    "Rate Folio on the App Store": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 App Store 为 Folio 评分"
+          }
+        }
+      }
+    },
+    "Read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "阅读"
+          }
+        }
+      }
+    },
+    "Read these pages yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "请自行阅读这些页面"
+          }
+        }
+      }
+    },
+    "Reading the form…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在读取表格…"
+          }
+        }
+      }
+    },
+    "Receipt": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "收据"
+          }
+        }
+      }
+    },
+    "Recently edited": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "最近编辑"
+          }
+        }
+      }
+    },
+    "Recognize text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "识别文字"
+          }
+        }
+      }
+    },
+    "Recognize text by default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "默认识别文字"
+          }
+        }
+      }
+    },
+    "Recognize text on this document?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要识别此文稿中的文字吗？"
+          }
+        }
+      }
+    },
+    "Recognizing text…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在识别文字…"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "红色"
+          }
+        }
+      }
+    },
+    "Redact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "遮盖"
+          }
+        }
+      }
+    },
+    "Redo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重做"
+          }
+        }
+      }
+    },
+    "Remove text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "移除文字"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重新命名"
+          }
+        }
+      }
+    },
+    "Rename %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重新命名“%@”"
+          }
+        }
+      }
+    },
+    "Rename document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重新命名文稿"
+          }
+        }
+      }
+    },
+    "Rendered in a script face": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "以手写字体显示"
+          }
+        }
+      }
+    },
+    "Renews every year until you cancel.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每年自动续订，直到你取消。"
+          }
+        }
+      }
+    },
+    "Rental application": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "租房申请"
+          }
+        }
+      }
+    },
+    "Reorder pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "调整页面顺序"
+          }
+        }
+      }
+    },
+    "Restore original": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "恢复原始文件"
+          }
+        }
+      }
+    },
+    "Restore original file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "恢复原始文件"
+          }
+        }
+      }
+    },
+    "Restore purchases": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "恢复购买"
+          }
+        }
+      }
+    },
+    "Restore the original file?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "要恢复原始文件吗？"
+          }
+        }
+      }
+    },
+    "Restoring original…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在恢复原始文件…"
+          }
+        }
+      }
+    },
+    "Restoring…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在恢复…"
+          }
+        }
+      }
+    },
+    "Retype line": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重新输入此行"
+          }
+        }
+      }
+    },
+    "Retype, mark up, sort pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "改写文字、标记、整理页面"
+          }
+        }
+      }
+    },
+    "Rotate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "旋转"
+          }
+        }
+      }
+    },
+    "Rotate left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "向左旋转"
+          }
+        }
+      }
+    },
+    "Rotate right": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "向右旋转"
+          }
+        }
+      }
+    },
+    "Rotated %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已旋转%@"
+          }
+        }
+      }
+    },
+    "Safe edits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "安全编辑"
+          }
+        }
+      }
+    },
+    "Sample rental application": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "租房申请示例"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保存"
+          }
+        }
+      }
+    },
+    "Save to Files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "保存到“文件”"
+          }
+        }
+      }
+    },
+    "Say it any way you like, for example": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "怎么说都可以，例如"
+          }
+        }
+      }
+    },
+    "Say what you want, like “sign page 3 and black out my account number”. Folio shows you its plan first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "说出你想做的事，比如“在第 3 页签名，并遮盖我的账户号码”。Folio 会先给你看它的计划。"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描"
+          }
+        }
+      }
+    },
+    "Scan document": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描文稿"
+          }
+        }
+      }
+    },
+    "Scan paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描纸质文件"
+          }
+        }
+      }
+    },
+    "Scan to searchable PDF": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描为可搜索的 PDF"
+          }
+        }
+      }
+    },
+    "Scanned in Folio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 Folio 中扫描"
+          }
+        }
+      }
+    },
+    "Scanning": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描"
+          }
+        }
+      }
+    },
+    "Scanning document…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在扫描文稿…"
+          }
+        }
+      }
+    },
+    "Scans get an invisible text layer, so you can search, select and copy them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "扫描件会添加不可见的文字层，方便你搜索、选择和拷贝其中的文字。"
+          }
+        }
+      }
+    },
+    "Scroll, pinch to zoom, long-press to select text.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "滚动浏览，双指缩放，长按选择文字。"
+          }
+        }
+      }
+    },
+    "Search for more": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "查找更多"
+          }
+        }
+      }
+    },
+    "Search names and first pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "搜索名称和首页内容"
+          }
+        }
+      }
+    },
+    "Searching for “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在搜索“%@”"
+          }
+        }
+      }
+    },
+    "See what's in Pro": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "了解 Pro 包含哪些功能"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "选择"
+          }
+        }
+      }
+    },
+    "Selectable text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "可选文字"
+          }
+        }
+      }
+    },
+    "Seller": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "卖方"
+          }
+        }
+      }
+    },
+    "Send feedback": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发送反馈"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "设置"
+          }
+        }
+      }
+    },
+    "Share": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "分享"
+          }
+        }
+      }
+    },
+    "Share or save a copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "分享或保存副本"
+          }
+        }
+      }
+    },
+    "Share this page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "分享此页"
+          }
+        }
+      }
+    },
+    "Show less": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "收起"
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "展开"
+          }
+        }
+      }
+    },
+    "Show the answers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "显示填写内容"
+          }
+        }
+      }
+    },
+    "Shows the page so you can check it and cover anything": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "显示该页面，方便你检查并遮盖任何内容"
+          }
+        }
+      }
+    },
+    "Sign": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "签名"
+          }
+        }
+      }
+    },
+    "Sign above the line": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在横线上方签名"
+          }
+        }
+      }
+    },
+    "Sign here?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在此签名？"
+          }
+        }
+      }
+    },
+    "Sign in %lld places": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 %lld 处签名"
+          }
+        }
+      }
+    },
+    "Sign in %lld places?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在 %lld 处签名？"
+          }
+        }
+      }
+    },
+    "Sign on page %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在第 %@ 页签名"
+          }
+        }
+      }
+    },
+    "Sign on pages %@ and %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Sign on pages %1$@ and %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在第 %1$@ 和 %2$@ 页签名"
+          }
+        }
+      }
+    },
+    "Signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "签名"
+          }
+        }
+      }
+    },
+    "Signature vault": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "签名库"
+          }
+        }
+      }
+    },
+    "Signature. Drag to move, pinch to resize.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "签名。拖动以移动，捏合以调整大小。"
+          }
+        }
+      }
+    },
+    "Signed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已签名"
+          }
+        }
+      }
+    },
+    "Signed “%@” on page %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Signed “%1$@” on page %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已在第 %2$lld 页的“%1$@”处签名"
+          }
+        }
+      }
+    },
+    "Signing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "签名"
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "大小"
+          }
+        }
+      }
+    },
+    "Smart Redact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "智能遮盖"
+          }
+        }
+      }
+    },
+    "Some of the writing is too faint, small or messy to read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "部分字迹太淡、太小或太潦草，无法识别。"
+          }
+        }
+      }
+    },
+    "Some of their words can't be searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "其中部分文字无法搜索。"
+          }
+        }
+      }
+    },
+    "Some pages are image-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "部分页面仅含图片"
+          }
+        }
+      }
+    },
+    "Some pages couldn't be read. To type anywhere, use Text in the dock.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "部分页面无法读取。要在任意位置输入，请使用工具栏中的“文本”。"
+          }
+        }
+      }
+    },
+    "Someone else's": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "他人的"
+          }
+        }
+      }
+    },
+    "Something didn't work": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "有功能无法正常使用"
+          }
+        }
+      }
+    },
+    "Something else": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "其他"
+          }
+        }
+      }
+    },
+    "Something went wrong": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "出现问题"
+          }
+        }
+      }
+    },
+    "Sort": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "排序"
+          }
+        }
+      }
+    },
+    "Sort by": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "排序方式"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "来源"
+          }
+        }
+      }
+    },
+    "Spouse or partner": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "配偶或伴侣"
+          }
+        }
+      }
+    },
+    "Start %@ free": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "免费试用 %@"
+          }
+        }
+      }
+    },
+    "State": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "州/省"
+          }
+        }
+      }
+    },
+    "Statement": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "对账单"
+          }
+        }
+      }
+    },
+    "Stopped there. The steps after it weren't done.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已在此停止。之后的步骤未执行。"
+          }
+        }
+      }
+    },
+    "Street": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "街道"
+          }
+        }
+      }
+    },
+    "Street addresses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "街道地址"
+          }
+        }
+      }
+    },
+    "Stroke": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "笔画"
+          }
+        }
+      }
+    },
+    "Student": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "学生"
+          }
+        }
+      }
+    },
+    "Subscribe for %@ a year": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "以每年 %@ 订阅"
+          }
+        }
+      }
+    },
+    "Tap a line to retype it · Tap empty space to add text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "轻点一行文字以改写 · 轻点空白区域以添加文字"
+          }
+        }
+      }
+    },
+    "Tap a signature to place it. Signatures are stored only on this device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "轻点签名即可放置。签名仅存储在此设备上。"
+          }
+        }
+      }
+    },
+    "Tap any line of text to retype it, or tap empty space to add text.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "轻点任意一行文字可重新输入，轻点空白处可添加文字。"
+          }
+        }
+      }
+    },
+    "Tap or drag over a stroke to erase it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "轻点或拖过笔画即可擦除"
+          }
+        }
+      }
+    },
+    "Tax form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "税务表格"
+          }
+        }
+      }
+    },
+    "Tell Folio what to do": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "告诉 Folio 要做什么"
+          }
+        }
+      }
+    },
+    "Tenant": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "承租人"
+          }
+        }
+      }
+    },
+    "Terms of Use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "使用条款"
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "文本"
+          }
+        }
+      }
+    },
+    "Text recognition stopped before it finished.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "文字识别未完成就停止了。"
+          }
+        }
+      }
+    },
+    "Text recognized on %lld pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已识别 %lld 页的文字"
+          }
+        }
+      }
+    },
+    "Text recognized on 1 page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "已识别 1 页的文字"
+          }
+        }
+      }
+    },
+    "Text you can't see": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "看不见的文字"
+          }
+        }
+      }
+    },
+    "Thank you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "谢谢"
+          }
+        }
+      }
+    },
+    "That document is no longer in your library.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "该文稿已不在你的文稿库中。"
+          }
+        }
+      }
+    },
+    "That file isn't a PDF Folio can open.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "该文件不是 Folio 可以打开的 PDF。"
+          }
+        }
+      }
+    },
+    "That password didn't unlock the PDF.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "该密码无法解锁此 PDF。"
+          }
+        }
+      }
+    },
+    "That password didn't work. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "密码不正确。请重试。"
+          }
+        }
+      }
+    },
+    "The App Store gave an answer Folio doesn't understand. Check your purchase history before trying again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App Store 返回了 Folio 无法识别的结果。重试前请先查看你的购买记录。"
+          }
+        }
+      }
+    },
+    "The App Store has no plans to offer at the moment. You haven't been charged, and everything free keeps working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App Store 目前没有可提供的方案。你未被扣费，所有免费功能仍可正常使用。"
+          }
+        }
+      }
+    },
+    "The App Store is taking too long to answer. Try again in a moment.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App Store 响应时间过长。请稍后重试。"
+          }
+        }
+      }
+    },
+    "The App Store isn't offering this plan right now. You haven't been charged.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "App Store 目前未提供此方案。你未被扣费。"
+          }
+        }
+      }
+    },
+    "The App Store's receipt couldn't be checked on this device. Don't buy again. Tap Restore purchases in a minute.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法在此设备上验证 App Store 收据。请不要重复购买。请稍等片刻后轻点“恢复购买”。"
+          }
+        }
+      }
+    },
+    "The copy couldn't be saved. No file was made, and your document hasn't changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法保存副本。未生成文件，你的文稿也没有更改。"
+          }
+        }
+      }
+    },
+    "The copy has your edits locked in, and leaves out the author and app details. Your document isn't changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "副本中的编辑已固定，且不含作者和 App 信息。你的文稿不会更改。"
+          }
+        }
+      }
+    },
+    "The document couldn't be checked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法检查此文稿"
+          }
+        }
+      }
+    },
+    "The document couldn't be saved.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法存储该文稿。"
+          }
+        }
+      }
+    },
+    "The original file will be kept the first time you edit this document.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "首次编辑此文稿时，会保留原始文件。"
+          }
+        }
+      }
+    },
+    "The page couldn't be drawn for text recognition.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法渲染此页面以进行文字识别。"
+          }
+        }
+      }
+    },
+    "The PDF couldn't be exported.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法导出 PDF。"
+          }
+        }
+      }
+    },
+    "The signature couldn't be placed. The page hasn't changed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法放置签名。页面没有更改。"
+          }
+        }
+      }
+    },
+    "There isn't enough free space on this device to make the copy. Free up some space, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此设备的可用空间不足，无法生成副本。请释放一些空间，然后重试。"
+          }
+        }
+      }
+    },
+    "This Apple Account has no Folio Pro purchase. Check that you're signed in to the account you bought it with.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此 Apple 账户没有 Folio Pro 购买记录。请确认你登录的是购买时使用的账户。"
+          }
+        }
+      }
+    },
+    "This form has lines for more than one person. Say which you are, and Folio keeps to your lines.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此表格有多人的填写栏。请选择你的身份，Folio 只会填写你的栏。"
+          }
+        }
+      }
+    },
+    "This is exactly what you'll send.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这就是你将发送的内容。"
+          }
+        }
+      }
+    },
+    "This is Folio's working file. Notes stay editable, and anything you covered or replaced is still inside it for anyone who looks. To send it to someone, use Share or save a copy.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这是 Folio 的工作文件。其中的批注仍可编辑，你遮盖或替换过的内容也仍在文件里，任何人仔细查看都能找到。要发送给他人，请使用“分享或保存副本”。"
+          }
+        }
+      }
+    },
+    "This looks like someone else's line.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这一栏似乎是别人的。"
+          }
+        }
+      }
+    },
+    "This PDF is password protected.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此 PDF 受密码保护。"
+          }
+        }
+      }
+    },
+    "This practice form uses made-up details. Add your own in My details whenever you like.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此练习表格使用的是虚构资料。你可以随时在“我的资料”中添加自己的资料。"
+          }
+        }
+      }
+    },
+    "This removes the document from Folio. It can't be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这会从 Folio 中移除此文稿。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Those pages become pictures with the words removed, then Folio reads them again so the rest can still be searched. If any page can't be done, nothing changes. You can undo until you close the document, and your original file is kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这些页面会转为去掉相应文字的图片，然后 Folio 会重新识别，让其余内容仍可搜索。如有任何页面无法处理，则不做任何更改。关闭文稿前都可以撤销，原始文件也会保留。"
+          }
+        }
+      }
+    },
+    "Those photos couldn't be loaded.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "无法载入这些照片。"
+          }
+        }
+      }
+    },
+    "Today's date": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "今天的日期"
+          }
+        }
+      }
+    },
+    "Today, %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "今天 %@"
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "Try it on a practice form": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在练习表格上试试"
+          }
+        }
+      }
+    },
+    "Turn on what you want blacked out. Folio covers it in the copy only.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "打开你想遮盖的项目。Folio 只会在副本中遮盖。"
+          }
+        }
+      }
+    },
+    "Type here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "在此输入"
+          }
+        }
+      }
+    },
+    "Type your name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "输入你的姓名"
+          }
+        }
+      }
+    },
+    "Typed from my name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "根据我的姓名生成"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "撤销"
+          }
+        }
+      }
+    },
+    "Unlock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "解锁"
+          }
+        }
+      }
+    },
+    "Unlock Pro (debug only)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "解锁 Pro（仅限调试）"
+          }
+        }
+      }
+    },
+    "Untitled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未命名"
+          }
+        }
+      }
+    },
+    "US Letter": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "美国信纸"
+          }
+        }
+      }
+    },
+    "Use Recognize text from the More menu to make image-only pages searchable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "使用“更多”菜单中的“识别文字”，让纯图片页面可以搜索。"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "版本"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "视图"
+          }
+        }
+      }
+    },
+    "Waiting for approval": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "等待批准"
+          }
+        }
+      }
+    },
+    "Watch Folio fill, sign and check a form with made-up details. Everything is free on it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "看看 Folio 如何用虚构资料填写、签名并检查表格。在这份表格上，所有功能都可免费使用。"
+          }
+        }
+      }
+    },
+    "What Fill it for me types into forms. Stays on this phone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“帮我填写”会填入表格的内容。仅保存在此手机上。"
+          }
+        }
+      }
+    },
+    "What happened, or what would help?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "发生了什么，或者怎样会对你有帮助？"
+          }
+        }
+      }
+    },
+    "Whose line?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "这栏属于谁？"
+          }
+        }
+      }
+    },
+    "Width %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "宽度 %lld"
+          }
+        }
+      }
+    },
+    "Will fill %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "将填写“%@”"
+          }
+        }
+      }
+    },
+    "Witness": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "见证人"
+          }
+        }
+      }
+    },
+    "Worked out by Folio": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "由 Folio 判断"
+          }
+        }
+      }
+    },
+    "Working out the steps…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "正在规划步骤…"
+          }
+        }
+      }
+    },
+    "Write the message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "撰写反馈"
+          }
+        }
+      }
+    },
+    "Yearly": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "按年"
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "黄色"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "是"
+          }
+        }
+      }
+    },
+    "Yesterday": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "昨天"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你"
+          }
+        }
+      }
+    },
+    "You can undo every step.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "每一步都可以撤销。"
+          }
+        }
+      }
+    },
+    "You can undo this.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "此操作可以撤销。"
+          }
+        }
+      }
+    },
+    "You choose how to send it: Mail, Messages or any app you like.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "由你选择发送方式：Mail、信息或任何你喜欢的 App。"
+          }
+        }
+      }
+    },
+    "Your copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的副本"
+          }
+        }
+      }
+    },
+    "Your document stays as it is.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的文稿将保持原样。"
+          }
+        }
+      }
+    },
+    "Your documents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的文稿"
+          }
+        }
+      }
+    },
+    "Your Folio Pro purchase was refunded, so it's no longer active.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的 Folio Pro 购买已退款，因此不再有效。"
+          }
+        }
+      }
+    },
+    "Your Folio Pro subscription has ended. You can start it again any time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的 Folio Pro 订阅已结束。你可以随时重新订阅。"
+          }
+        }
+      }
+    },
+    "Your initials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的姓名缩写"
+          }
+        }
+      }
+    },
+    "Your name, email, phone and address stay on this phone. Folio types them into forms for you.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的姓名、电子邮件、电话和地址都保留在此手机上。Folio 会帮你填入表格。"
+          }
+        }
+      }
+    },
+    "Your purchase is waiting for approval. Folio Pro turns on by itself once it's approved.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的购买正在等待批准。获得批准后，Folio Pro 会自动启用。"
+          }
+        }
+      }
+    },
+    "Your request was sent. Folio Pro turns on by itself once it's approved, and you can keep using Folio until then.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的请求已发送。获得批准后 Folio Pro 会自动启用，在此之前你可以继续使用 Folio。"
+          }
+        }
+      }
+    },
+    "Your signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "你的签名"
+          }
+        }
+      }
+    },
+    "Your words": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自定词语"
+          }
+        }
+      }
+    },
+    "ZIP code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "邮政编码"
+          }
+        }
+      }
+    },
+    "“%@” is protected. Enter its password to import it. Folio stores the unlocked copy.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "“%@”受密码保护。输入密码即可导入。Folio 会保存解锁后的副本。"
+          }
+        }
+      }
+    },
+    "“%@” wasn't found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到“%@”"
+          }
+        }
+      }
+    },
+    "“%@” wasn't found, and some pages couldn't be read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "未找到“%@”，且部分页面无法读取"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
