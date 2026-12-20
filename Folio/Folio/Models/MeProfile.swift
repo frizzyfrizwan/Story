@@ -11,23 +11,23 @@ enum ProfileField: String, CaseIterable, Codable, Identifiable {
 
     var title: String {
         switch self {
-        case .fullName: return "Full name"
-        case .firstName: return "First name"
-        case .lastName: return "Last name"
-        case .email: return "Email"
-        case .phone: return "Phone"
-        case .address: return "Address"
-        case .street: return "Street"
-        case .city: return "City"
-        case .state: return "State"
-        case .postalCode: return "ZIP code"
-        case .country: return "Country"
-        case .dateOfBirth: return "Date of birth"
-        case .company: return "Company"
-        case .jobTitle: return "Job title"
-        case .date: return "Today's date"
-        case .signature: return "Signature"
-        case .initials: return "Initials"
+        case .fullName: return String(localized: "Full name")
+        case .firstName: return String(localized: "First name")
+        case .lastName: return String(localized: "Last name")
+        case .email: return String(localized: "Email")
+        case .phone: return String(localized: "Phone")
+        case .address: return String(localized: "Address")
+        case .street: return String(localized: "Street")
+        case .city: return String(localized: "City")
+        case .state: return String(localized: "State")
+        case .postalCode: return String(localized: "ZIP code")
+        case .country: return String(localized: "Country")
+        case .dateOfBirth: return String(localized: "Date of birth")
+        case .company: return String(localized: "Company")
+        case .jobTitle: return String(localized: "Job title")
+        case .date: return String(localized: "Today's date")
+        case .signature: return String(localized: "Signature")
+        case .initials: return String(localized: "Initials")
         }
     }
 
@@ -71,8 +71,21 @@ struct MeProfile: Codable, Equatable {
         fullName.trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
-    var firstName: String { nameParts.first ?? "" }
-    var lastName: String { nameParts.count > 1 ? nameParts.last ?? "" : "" }
+    /// Surnames of two characters, so 欧阳娜娜 isn't read as 欧 + 阳娜娜.
+    private static let doubleSurnames: Set<String> = [
+        "欧阳", "上官", "司马", "诸葛", "东方", "皇甫", "尉迟", "公孙", "慕容", "令狐", "夏侯", "司徒", "端木", "长孙", "宇文", "南宫",
+    ]
+
+    /// A Chinese name is written surname first, without a space.
+    private var chineseName: (last: String, first: String)? {
+        let name = nameParts.joined()
+        guard name.containsChinese, name.count >= 2, name.allSatisfy({ String($0).containsChinese }) else { return nil }
+        let length = name.count > 2 && Self.doubleSurnames.contains(String(name.prefix(2))) ? 2 : 1
+        return (String(name.prefix(length)), String(name.dropFirst(length)))
+    }
+
+    var firstName: String { chineseName?.first ?? nameParts.first ?? "" }
+    var lastName: String { chineseName?.last ?? (nameParts.count > 1 ? nameParts.last ?? "" : "") }
 
     var initials: String {
         nameParts.compactMap(\.first).map { String($0).uppercased() }.joined()
@@ -85,7 +98,38 @@ struct MeProfile: Codable, Equatable {
     }
 
     var fullAddress: String {
+        if (city + street).containsChinese {
+            // 省、市、街道, largest first and with nothing in between.
+            return state.trimmed + city.trimmed + street.trimmed
+        }
+        return addressInWesternOrder
+    }
+
+    private var addressInWesternOrder: String {
         [street.trimmed, cityStateZip].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// One number of a date, for forms that print 年, 月 and 日.
+    func value(for field: ProfileField, part: FormFieldSpot.DatePart, today: Date = .now) -> String {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let date = field == .dateOfBirth ? Self.parsedDate(dateOfBirth) : today else { return "" }
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        switch part {
+        case .year: return parts.year.map(String.init) ?? ""
+        case .month: return parts.month.map(String.init) ?? ""
+        case .day: return parts.day.map(String.init) ?? ""
+        }
+    }
+
+    static func parsedDate(_ raw: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        for format in ["yyyy-MM-dd", "yyyy/MM/dd", "yyyy.MM.dd", "yyyy年M月d日", "MM/dd/yyyy"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: raw.trimmed) { return date }
+        }
+        return nil
     }
 
     /// The text to type for a field, or "" when the profile doesn't have it.

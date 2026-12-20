@@ -3,24 +3,44 @@ import UIKit
 
 /// A blank on a page that "Fill it for me" can fill.
 struct FormFieldSpot: Identifiable {
+    enum DatePart: Equatable { case year, month, day }
+
     let id = UUID()
     let pageIndex: Int
     let field: ProfileField
     /// The label as printed, e.g. "Tenant Signature".
     let label: String
-    /// Where the value goes, in page space (PDF points, origin bottom-left).
+    /// Where the value goes: page space, or display space when `isOnUprightCopy`.
     let rect: CGRect
     /// The interactive form field, when the PDF has one.
     let widget: PDFAnnotation?
     /// The whole printed line the label sits on.
     var context: String = ""
+    /// Who the section this blank sits in is for, from the heading above it.
+    var section: FormParty?
+    /// One blank of a date printed as "__年__月__日".
+    var datePart: DatePart?
+    /// The page is turned or cropped, so `rect` is on its upright copy.
+    var isOnUprightCopy = false
 
-    /// Lines meant for someone else (landlord, witness, office use) start unselected.
-    /// The words naming this field itself don't count: "Employer:" asks for
-    /// your employer, while "Employer signature" is someone else's line.
-    var isLikelyForSomeoneElse: Bool {
-        FormDetector.isLikelyOtherParty(FormDetector.removingPhrases(of: field, from: label + " " + context))
+    /// Whose line this is, as far as the form says. The words naming the
+    /// field itself don't count: "Employer:" asks for your employer, while
+    /// "Employer signature" is someone else's line.
+    var party: FormParty? {
+        FormParty.named(in: FormDetector.removingPhrases(of: field, from: label))
+            ?? FormParty.named(in: FormDetector.removingPhrases(of: field, from: context))
+            ?? section
     }
+
+    func pointing(at widget: PDFAnnotation) -> FormFieldSpot {
+        FormFieldSpot(
+            pageIndex: pageIndex, field: field, label: label, rect: rect, widget: widget,
+            context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy
+        )
+    }
+
+    /// Lines meant for someone else start switched off.
+    var isLikelyForSomeoneElse: Bool { party?.standing == .someoneElse }
 }
 
 /// One line of text on a page, with a way to measure any part of it.
@@ -65,15 +85,29 @@ enum FormDetector {
         ("date", .date),
         ("sign here", .signature), ("signature", .signature), ("signed", .signature),
         ("initial here", .initials), ("initials", .initials), ("initial", .initials),
+        ("姓名", .fullName), ("名字", .fullName), ("申请人姓名", .fullName),
+        ("联系电话", .phone), ("电话号码", .phone), ("手机号码", .phone), ("手机号", .phone), ("手机", .phone), ("电话", .phone), ("联系方式", .phone),
+        ("电子邮箱", .email), ("电子邮件", .email), ("邮箱地址", .email), ("邮箱", .email),
+        ("联系地址", .address), ("通讯地址", .address), ("通信地址", .address), ("家庭住址", .address), ("家庭地址", .address),
+        ("现住址", .address), ("现居住地址", .address), ("居住地址", .address), ("住址", .address), ("地址", .address),
+        ("所在城市", .city), ("城市", .city), ("省份", .state), ("邮政编码", .postalCode), ("邮编", .postalCode), ("国家", .country),
+        ("出生日期", .dateOfBirth), ("出生年月日", .dateOfBirth), ("出生年月", .dateOfBirth), ("生日", .dateOfBirth),
+        ("工作单位", .company), ("单位名称", .company), ("公司名称", .company), ("公司", .company),
+        ("职务", .jobTitle), ("职位", .jobTitle), ("职业", .jobTitle),
+        ("签名日期", .date), ("签字日期", .date), ("签署日期", .date), ("填表日期", .date), ("申请日期", .date), ("日期", .date),
+        ("本人签名", .signature), ("签名", .signature), ("签字", .signature), ("签章", .signature), ("签署", .signature),
     ]
 
     private static let labelRegex: NSRegularExpression = {
-        let alternatives = labelPhrases
-            .map(\.phrase)
-            .sorted { $0.count > $1.count }
+        let phrases = labelPhrases.map(\.phrase).sorted { $0.count > $1.count }
+        let latin = phrases.filter { !$0.containsChinese }
             .map { NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: " ", with: " +") }
             .joined(separator: "|")
-        return try! NSRegularExpression(pattern: "(?i)(?<![A-Za-z])(\(alternatives))(?![A-Za-z])")
+        // Chinese labels are often spread out to line up: "姓    名".
+        let chinese = phrases.filter(\.containsChinese)
+            .map { $0.map(String.init).joined(separator: " *") }
+            .joined(separator: "|")
+        return try! NSRegularExpression(pattern: "(?i)((?<![A-Za-z])(?:\(latin))(?![A-Za-z])|\(chinese))")
     }()
 
     private static let fieldByPhrase: [String: ProfileField] = {
@@ -84,18 +118,12 @@ enum FormDetector {
 
     private static let underscoreRun = try! NSRegularExpression(pattern: "_{4,}")
 
-    /// Words naming the people on a form who usually aren't the person filling it.
-    private static let otherPartyWords = [
-        "landlord", "lessor", "seller", "employer", "witness", "notary", "agent", "manager",
-        "officer", "office use", "official", "co-signer", "cosigner", "guarantor", "spouse",
-        "parent", "guardian", "representative", "authorized", "company rep",
-    ]
-
     /// Role words that may sit next to a label on a line that is otherwise only labels.
     private static let roleWords: Set<String> = [
         "tenant", "landlord", "applicant", "co-applicant", "buyer", "seller", "owner", "employee",
         "employer", "customer", "client", "patient", "guardian", "parent", "witness", "spouse",
         "borrower", "lessee", "lessor", "member", "student", "signer", "party", "x",
+        "guarantor", "seller", "resident", "parent", "witness's", "tenant's", "landlord's", "applicant's", "employee's", "employer's",
     ]
 
     /// `text` with every label phrase for `field` blanked out.
@@ -106,11 +134,6 @@ enum FormDetector {
             result = result.replacingCharacters(in: match.range, with: " ") as NSString
         }
         return result as String
-    }
-
-    static func isLikelyOtherParty(_ label: String) -> Bool {
-        let lower = label.lowercased()
-        return otherPartyWords.contains { lower.contains($0) }
     }
 
     /// The field a label names, e.g. "Email address:" → `.email`.
@@ -147,8 +170,8 @@ enum FormDetector {
     }
 
     private static func field(forPhrase phrase: String) -> ProfileField? {
-        let key = phrase.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return fieldByPhrase[key]
+        let words = phrase.lowercased().split(whereSeparator: \.isWhitespace)
+        return fieldByPhrase[words.joined(separator: phrase.containsChinese ? "" : " ")]
     }
 
     struct LabelMatch {
@@ -177,19 +200,43 @@ enum FormDetector {
         var spots: [FormFieldSpot] = []
         for index in 0..<min(document.pageCount, maxPages) {
             guard let page = document.page(at: index) else { continue }
-            let lines = page.hasText ? textLines(on: page) : ocrLines(index, page)
-            spots += detect(on: page, pageIndex: index, lines: lines)
+            let geometry = PageGeometry(page: page)
+            guard !geometry.isPlain else {
+                let lines = page.hasText ? textLines(on: page) : ocrLines(index, page)
+                spots += detect(on: page, pageIndex: index, lines: readable(lines))
+                continue
+            }
+            // Labels only make sense the way the page is read, so a turned or
+            // cropped page is examined on an upright copy of itself.
+            guard let upright = PDFService.flatten(page: page) else { continue }
+            let lines = readable(upright.hasText ? textLines(on: upright) : ocrLines(index, page))
+            spots += detect(on: page, pageIndex: index, lines: lines, geometry: geometry).map { spot in
+                var moved = spot
+                moved.isOnUprightCopy = true
+                return moved
+            }
         }
         return spots
     }
 
-    static func detect(on page: PDFPage, pageIndex: Int, lines: [PageTextLine]) -> [FormFieldSpot] {
-        let pageBounds = page.bounds(for: .cropBox)
-        var spots = widgetSpots(on: page, pageIndex: pageIndex, lines: lines)
+    /// Lines that run across the page. Text running up or down it (a page
+    /// shown sideways, a margin note) has no blank beside it to fill, and
+    /// PDFKit versions disagree on how to split it.
+    static func readable(_ lines: [PageTextLine]) -> [PageTextLine] {
+        lines.filter { line in
+            !(line.text.trimmed.count > 1 && line.rect.height > line.rect.width * 1.5)
+        }
+    }
+
+    /// `lines` are in page space, or display space when `geometry` is given.
+    static func detect(on page: PDFPage, pageIndex: Int, lines: [PageTextLine], geometry: PageGeometry? = nil) -> [FormFieldSpot] {
+        let place: (CGRect) -> CGRect = { geometry?.displayRect($0) ?? $0 }
+        let pageBounds = geometry?.displayBounds ?? page.bounds(for: .cropBox)
+        var spots = widgetSpots(on: page, pageIndex: pageIndex, lines: lines, place: place)
         let widgetRects = spots.map(\.rect)
         let existingText = page.annotations
             .filter { EditorViewModel.normalizedType(of: $0) == "FreeText" }
-            .map(\.bounds)
+            .map { place($0.bounds) }
 
         let flat = flatSpots(in: lines, pageIndex: pageIndex, pageBounds: pageBounds)
             .filter { spot in
@@ -197,7 +244,45 @@ enum FormDetector {
                     && !existingText.contains { $0.intersects(spot.rect.insetBy(dx: 2, dy: 2)) }
             }
         spots += flat
-        return refine(spots)
+        let headings = sectionHeadings(in: lines)
+        return refine(spots).map { spot in
+            var placed = spot
+            placed.section = party(at: spot.rect, headings: headings)
+            return placed
+        }
+    }
+
+    // MARK: Sections
+
+    private struct Heading {
+        let party: FormParty?
+        let rect: CGRect
+    }
+
+    /// Short lines that stand on their own: "Landlord information", "Office
+    /// use only", "Payment". Everything below one belongs to it.
+    private static func sectionHeadings(in lines: [PageTextLine]) -> [Heading] {
+        lines.compactMap { line in
+            let text = line.text.trimmed
+            guard text.count >= 2, text.count <= 48, !text.contains("_"), !text.hasSuffix("."), !text.hasSuffix("。") else { return nil }
+            let core = text.hasSuffix(":") ? String(text.dropLast()) : text
+            guard !core.contains(":"), core.split(whereSeparator: \.isWhitespace).count <= 6 else { return nil }
+            // A lone label such as "Tenant Signature" isn't a heading.
+            guard labelMatches(in: core).isEmpty || FormParty.named(in: core) == .office else { return nil }
+            return Heading(party: FormParty.named(in: core), rect: line.rect)
+        }
+    }
+
+    private static func party(at rect: CGRect, headings: [Heading]) -> FormParty? {
+        let above = headings
+            .filter { $0.rect.minY >= rect.midY && $0.rect.minX <= rect.maxX }
+            .sorted { $0.rect.minY < $1.rect.minY }
+        // The closest heading that names someone, unless a later heading of
+        // at least its size has started a new section in between.
+        guard let index = above.firstIndex(where: { $0.party != nil }) else { return nil }
+        let owner = above[index]
+        let ended = above[..<index].contains { $0.rect.height >= owner.rect.height * 0.92 && $0.rect.minX <= owner.rect.minX + 24 }
+        return ended ? nil : owner.party
     }
 
     /// Separate city/ZIP fields mean "Address" is just the street line; drop
@@ -208,31 +293,44 @@ enum FormDetector {
         for spot in spots {
             let field = (spot.field == .address && hasSplitAddress) ? .street : spot.field
             let duplicate = kept.contains { other in
-                other.field == field && other.rect.insetBy(dx: -12, dy: -12).intersects(spot.rect)
+                other.field == field && other.datePart == spot.datePart
+                    && other.rect.insetBy(dx: -12, dy: -12).intersects(spot.rect)
             }
             guard !duplicate else { continue }
-            kept.append(FormFieldSpot(pageIndex: spot.pageIndex, field: field, label: spot.label, rect: spot.rect, widget: spot.widget, context: spot.context))
+            kept.append(FormFieldSpot(
+                pageIndex: spot.pageIndex, field: field, label: spot.label, rect: spot.rect,
+                widget: spot.widget, context: spot.context, datePart: spot.datePart
+            ))
         }
         return kept
     }
 
     // MARK: Interactive form fields
 
-    private static func widgetSpots(on page: PDFPage, pageIndex: Int, lines: [PageTextLine]) -> [FormFieldSpot] {
+    private static func widgetSpots(
+        on page: PDFPage, pageIndex: Int, lines: [PageTextLine], place: (CGRect) -> CGRect
+    ) -> [FormFieldSpot] {
         page.annotations.compactMap { annotation in
             guard EditorViewModel.normalizedType(of: annotation) == "Widget" else { return nil }
-            let bounds = annotation.bounds
+            let bounds = place(annotation.bounds)
+            let printed = nearbyLabel(for: bounds, in: lines)
             switch annotation.widgetFieldType {
             case .signature:
-                return FormFieldSpot(pageIndex: pageIndex, field: .signature, label: "Signature", rect: bounds, widget: annotation)
+                // Keep the printed label: it says whose signature this is.
+                return FormFieldSpot(
+                    pageIndex: pageIndex, field: .signature, label: printed ?? ProfileField.signature.title, rect: bounds,
+                    widget: annotation, context: normalize(annotation.fieldName ?? "")
+                )
             case .text:
                 guard (annotation.widgetStringValue ?? "").trimmed.isEmpty else { return nil }
-                let name = annotation.fieldName ?? ""
+                let name = normalize(annotation.fieldName ?? "")
                 if let field = classify(name) {
-                    return FormFieldSpot(pageIndex: pageIndex, field: field, label: field.title, rect: bounds, widget: annotation)
+                    return FormFieldSpot(
+                        pageIndex: pageIndex, field: field, label: printed ?? field.title, rect: bounds, widget: annotation, context: name
+                    )
                 }
-                if let label = nearbyLabel(for: bounds, in: lines), let field = classify(label) {
-                    return FormFieldSpot(pageIndex: pageIndex, field: field, label: label, rect: bounds, widget: annotation)
+                if let printed, let field = classify(printed) {
+                    return FormFieldSpot(pageIndex: pageIndex, field: field, label: printed, rect: bounds, widget: annotation, context: name)
                 }
                 return nil
             default:
@@ -271,7 +369,16 @@ enum FormDetector {
                 guard tailEnd >= tailStart else { continue }
                 let tailRange = NSRange(location: tailStart, length: tailEnd - tailStart)
                 let tail = ns.substring(with: tailRange)
-                guard isBlankTail(tail) else { continue }
+                if match.field == .date || match.field == .dateOfBirth {
+                    let label = displayLabel(ns.substring(with: match.range))
+                    let parts = datePartSpots(field: match.field, label: label, tail: tailRange, line: line, pageIndex: pageIndex)
+                    if !parts.isEmpty {
+                        spots += parts
+                        consumedLabels.insert("\(lineIndex):\(match.range.location)")
+                        continue
+                    }
+                }
+                guard isBlankTail(tail) || (i == matches.count - 1 && isLoneChineseLabel(line.text, match: match)) else { continue }
 
                 let labelRect = line.boundsOfRange(match.range)
                 guard !labelRect.isNull, labelRect.width > 0 else { continue }
@@ -295,6 +402,24 @@ enum FormDetector {
                     }
                     let nextRect = i + 1 < matches.count ? line.boundsOfRange(matches[i + 1].range) : nil
                     rect = blankToRight(of: startRect, nextLabel: nextRect, pageBounds: pageBounds)
+                    // A blank is empty space. If other text starts right there,
+                    // this is a word in a title or sentence, such as 签署 in
+                    // 签署页 when PDFKit splits the title in two.
+                    let start = CGRect(x: rect.minX, y: labelRect.minY, width: min(rect.width, max(labelRect.height * 2, 18)), height: labelRect.height)
+                        .insetBy(dx: 1, dy: labelRect.height * 0.2)
+                    // Only letters or numbers inside that opening count: the
+                    // underscores may be a line of their own, with the next
+                    // label further along it.
+                    let occupied = lines.indices.contains { other in
+                        guard other != lineIndex, lines[other].rect.intersects(start) else { return false }
+                        let text = lines[other].text as NSString
+                        return (0..<text.length).contains { i in
+                            guard let scalar = Unicode.Scalar(text.character(at: i)), CharacterSet.alphanumerics.contains(scalar) else { return false }
+                            let box = lines[other].boundsOfRange(NSRange(location: i, length: 1))
+                            return !box.isNull && box.intersects(start)
+                        }
+                    }
+                    if occupied { continue }
                 }
                 rect.origin.y = min(rect.origin.y, labelRect.minY)
                 rect.size.height = max(rect.height, labelRect.height)
@@ -397,6 +522,38 @@ enum FormDetector {
         return ns.substring(with: NSRange(location: lower, length: upper - lower)).trimmed
     }
 
+    /// "姓名" alone in a table cell: its blank is the cell to the right.
+    private static func isLoneChineseLabel(_ text: String, match: LabelMatch) -> Bool {
+        guard text.containsChinese else { return false }
+        let rest = (text as NSString).replacingCharacters(in: match.range, with: "").trimmed
+        return rest.isEmpty || FormParty.named(in: rest) != nil && rest.count <= 6
+    }
+
+    /// "日期：    年   月   日" has three blanks, each before its character.
+    private static func datePartSpots(
+        field: ProfileField, label: String, tail: NSRange, line: PageTextLine, pageIndex: Int
+    ) -> [FormFieldSpot] {
+        let ns = line.text as NSString
+        let text = ns.substring(with: tail)
+        guard text.filter({ !"年月日:_./- \t\n\r".contains($0) }).isEmpty,
+              text.contains("年"), text.contains("月"), text.contains("日") else { return [] }
+        var start = line.boundsOfRange(NSRange(location: tail.location - 1, length: 1)).maxX + 3
+        var spots: [FormFieldSpot] = []
+        for (mark, part) in [("年", FormFieldSpot.DatePart.year), ("月", .month), ("日", .day)] {
+            let range = ns.range(of: mark, range: tail)
+            guard range.location != NSNotFound else { return [] }
+            let box = line.boundsOfRange(range)
+            guard !box.isNull, box.minX > start else { return [] }
+            spots.append(FormFieldSpot(
+                pageIndex: pageIndex, field: field, label: "\(label) (\(mark))",
+                rect: CGRect(x: start, y: box.minY, width: box.minX - start - 1, height: box.height),
+                widget: nil, context: label, datePart: part
+            ))
+            start = box.maxX + 1
+        }
+        return spots
+    }
+
     /// What follows a label must look like a blank: a colon and/or a rule,
     /// nothing written in yet.
     static func isBlankTail(_ tail: String) -> Bool {
@@ -465,7 +622,7 @@ enum FormDetector {
             }
             guard start < end, end <= ns.length else { return nil }
             let full = NSRange(location: start, length: end - start)
-            let text = ns.substring(with: full)
+            let text = ns.substring(with: full).foldingWidth
             guard !text.trimmed.isEmpty else { return nil }
             let boundsOfRange: (NSRange) -> CGRect = { sub in
                 let absolute = NSRange(location: full.location + sub.location, length: sub.length)
@@ -511,7 +668,7 @@ enum FormDetector {
                 height: line.box.height * pageBounds.height
             )
             let count = CGFloat(max(1, (line.text as NSString).length))
-            return PageTextLine(text: line.text, rect: rect) { sub in
+            return PageTextLine(text: line.text.foldingWidth, rect: rect) { sub in
                 CGRect(
                     x: rect.minX + rect.width * CGFloat(sub.location) / count,
                     y: rect.minY,
@@ -528,11 +685,11 @@ enum FormFiller {
     static let inkColor = UIColor(red: 0.07, green: 0.12, blue: 0.36, alpha: 1)
 
     /// A borderless, transparent text annotation sitting on the blank.
-    static func textAnnotation(_ text: String, in rect: CGRect, page: PDFPage) -> PDFAnnotation {
+    static func textAnnotation(_ text: String, in rect: CGRect, visible: CGRect) -> PDFAnnotation {
         let size = min(max(rect.height * 0.82, 8), 13)
-        let font = EditorViewModel.textFont(size: size, bold: false)
+        let font = EditorViewModel.textFont(size: size, bold: false, for: text)
         let anchor = CGRect(x: rect.minX + 2, y: rect.minY, width: rect.width, height: max(rect.height, font.lineHeight))
-        let bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, page: page)
+        let bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, visible: visible)
         let annotation = PDFAnnotation(bounds: bounds, forType: .freeText, withProperties: nil)
         annotation.contents = text
         annotation.font = font

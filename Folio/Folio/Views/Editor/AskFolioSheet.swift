@@ -13,6 +13,9 @@ struct AskFolioSheet: View {
     @State private var isPlanning = false
     @FocusState private var isFocused: Bool
 
+    /// Kept in English on purpose: tapping one runs it, and the command
+    /// reader only understands English so far. Translating these would show
+    /// examples that don't work.
     static let suggestions = [
         "Fill in this form",
         "Sign wherever it asks",

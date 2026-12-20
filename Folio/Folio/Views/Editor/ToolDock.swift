@@ -28,17 +28,18 @@ struct ToolDock: View {
                 Haptics.tap()
                 model.activeSheet = .pages
             } label: {
-                dockLabel("Pages", symbol: "square.grid.2x2", selected: false)
+                dockLabel(String(localized: "Pages"), symbol: "square.grid.2x2", selected: false)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Pages")
 
             Button {
                 Haptics.tap()
-                guard router.requirePro(.askFolio, store: store) else { return }
-                model.activeSheet = .askFolio
+                let open = { model.activeSheet = .askFolio }
+                guard model.record.isSampleDocument || router.requirePro(.askFolio, store: store, resume: open) else { return }
+                open()
             } label: {
-                dockLabel("Ask", symbol: "sparkles", selected: false, accent: true)
+                dockLabel(String(localized: "Ask"), symbol: "sparkles", selected: false, accent: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Ask Folio")
