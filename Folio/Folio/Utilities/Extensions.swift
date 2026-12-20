@@ -18,9 +18,9 @@ extension Date {
             let formatter = DateFormatter()
             formatter.timeStyle = .short
             formatter.dateStyle = .none
-            return "Today, \(formatter.string(from: self))"
+            return String(localized: "Today, \(formatter.string(from: self))", comment: "When a document was last changed, such as Today, 5:36 PM")
         }
-        if calendar.isDateInYesterday(self) { return "Yesterday" }
+        if calendar.isDateInYesterday(self) { return String(localized: "Yesterday") }
         let days = calendar.dateComponents([.day], from: self, to: .now).day ?? 0
         if days < 7 {
             let formatter = DateFormatter()

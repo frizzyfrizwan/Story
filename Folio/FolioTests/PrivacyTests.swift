@@ -96,6 +96,11 @@ final class PageGeometryTests: XCTestCase {
 final class SafetyScannerTests: XCTestCase {
     private let scanner = SafetyScanner()
 
+    func testRecentDatesReadTheSameInEnglish() {
+        XCTAssertTrue(Date.now.relativeString.hasPrefix("Today, "))
+        XCTAssertEqual(Date.now.addingTimeInterval(-86_400).relativeString, "Yesterday")
+    }
+
     func testCountsReadNaturally() {
         XCTAssertEqual(RedactionCandidate.Kind.phone.count(1), "1 phone number")
         XCTAssertEqual(RedactionCandidate.Kind.email.count(2), "2 email addresses")
