@@ -89,8 +89,9 @@ final class StoreKitSessionTests: XCTestCase {
 
     /// Ask to Buy: the purchase waits for a parent, then Pro arrives by itself.
     /// The local test session sometimes holds `purchase()` until approval, so
-    /// the test never waits on it without a limit.
-    func testAskToBuyWaitsThenUnlocks() async throws {
+    /// the test never waits on it without a limit. Named to run last: a
+    /// request still waiting holds up any purchase after it in this process.
+    func testZAskToBuyWaitsThenUnlocks() async throws {
         session.askToBuyEnabled = true
         let store = try await cleanStore()
         var outcome: PurchaseOutcome?
