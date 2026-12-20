@@ -178,7 +178,7 @@ struct PaywallView: View {
     private func planText(_ plan: ProPlan) -> some View {
         let title = plan.id == .yearly ? String(localized: "Yearly") : String(localized: "Lifetime")
         let detail = plan.id == .yearly
-            ? plan.trial.map { String(localized: "First \($0.text) free. Renews every year until you cancel.") }
+            ? plan.trial.map { String(localized: "\($0.text) free, then renews every year until you cancel.") }
                 ?? String(localized: "Renews every year until you cancel.")
             : String(localized: "One payment. No subscription.")
         let price = plan.id == .yearly ? String(localized: "\(plan.displayPrice) a year") : plan.displayPrice

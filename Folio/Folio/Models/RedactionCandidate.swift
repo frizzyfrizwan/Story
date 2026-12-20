@@ -21,6 +21,20 @@ struct RedactionCandidate: Identifiable, Hashable {
             }
         }
 
+        /// "1 phone number", "3 phone numbers".
+        func count(_ n: Int) -> String {
+            switch self {
+            case .email: return n == 1 ? String(localized: "1 email address") : String(localized: "\(n) email addresses")
+            case .phone: return n == 1 ? String(localized: "1 phone number") : String(localized: "\(n) phone numbers")
+            case .url: return n == 1 ? String(localized: "1 link") : String(localized: "\(n) links")
+            case .address: return n == 1 ? String(localized: "1 street address") : String(localized: "\(n) street addresses")
+            case .cardNumber: return n == 1 ? String(localized: "1 card number") : String(localized: "\(n) card numbers")
+            case .idNumber: return n == 1 ? String(localized: "1 ID number") : String(localized: "\(n) ID numbers")
+            case .accountNumber: return n == 1 ? String(localized: "1 account number") : String(localized: "\(n) account numbers")
+            case .custom: return n == 1 ? String(localized: "1 of your words") : String(localized: "\(n) of your words")
+            }
+        }
+
         var symbol: String {
             switch self {
             case .email: return "envelope"

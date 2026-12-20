@@ -96,6 +96,12 @@ final class PageGeometryTests: XCTestCase {
 final class SafetyScannerTests: XCTestCase {
     private let scanner = SafetyScanner()
 
+    func testCountsReadNaturally() {
+        XCTAssertEqual(RedactionCandidate.Kind.phone.count(1), "1 phone number")
+        XCTAssertEqual(RedactionCandidate.Kind.email.count(2), "2 email addresses")
+        XCTAssertEqual(RedactionCandidate.Kind.address.count(1), "1 street address")
+    }
+
     func testFindsHighRiskNumbersAndListsContactDetailsSeparately() {
         let document = Fixture.document([
             "Card 4111 1111 1111 1111 · SSN 123-45-6789 · jane@example.com · (415) 555-0133",

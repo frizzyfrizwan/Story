@@ -298,7 +298,7 @@ struct ShareReviewSheet: View {
         let kinds = Dictionary(grouping: items, by: \.kind)
         let parts = RedactionCandidate.Kind.allCases.compactMap { kind -> String? in
             guard let found = kinds[kind] else { return nil }
-            return String(localized: "\(found.count) \(kind.title.lowercased())", comment: "A count and a kind of private detail, such as 2 phone numbers")
+            return kind.count(found.count)
         }
         return String(localized: "Also in this file: \(parts.formatted(.list(type: .and)))")
     }
