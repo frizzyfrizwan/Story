@@ -169,7 +169,8 @@ final class ScreenshotTests: XCTestCase {
         if sample.waitForExistence(timeout: 15) {
             sample.tap()
         } else {
-            element(labelled: "practice form", in: app).tap()
+            // Made earlier on this simulator. The Chinese one may be there too.
+            element(labelled: "Sample rental application", in: app).tap()
         }
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
         app.buttons["Fill it for me"].tap()

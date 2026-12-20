@@ -15,6 +15,18 @@ struct TrialPeriod: Equatable, Sendable {
     let count: Int
     let unit: Unit
 
+    /// StoreKit versions describe the same offer as "1 week" or "7 days", so
+    /// whole weeks are kept as weeks and every device words it the same way.
+    init(count: Int, unit: Unit) {
+        if unit == .day, count > 0, count % 7 == 0 {
+            self.count = count / 7
+            self.unit = .week
+        } else {
+            self.count = count
+            self.unit = unit
+        }
+    }
+
     /// "1 week", "3 days".
     var text: String {
         switch unit {

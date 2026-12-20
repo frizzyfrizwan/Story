@@ -34,6 +34,13 @@ final class StoreServiceTests: XCTestCase {
         }
     }
 
+    func testAWeekTrialReadsTheSameWhicheverWayStoreKitPutsIt() {
+        XCTAssertEqual(TrialPeriod(count: 7, unit: .day), TrialPeriod(count: 1, unit: .week))
+        XCTAssertEqual(TrialPeriod(count: 7, unit: .day).text, TrialPeriod(count: 1, unit: .week).text)
+        XCTAssertEqual(TrialPeriod(count: 14, unit: .day), TrialPeriod(count: 2, unit: .week))
+        XCTAssertEqual(TrialPeriod(count: 3, unit: .day).unit, .day)
+    }
+
     func testTrialIsOnlyOfferedToThoseWhoCanStartIt() async {
         let (eligible, _) = service(.both)
         await eligible.start()

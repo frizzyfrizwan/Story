@@ -118,6 +118,9 @@ final class StoreKitSessionTests: XCTestCase {
     func testALoadFailureCanBeRetried() async throws {
         try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
         let store = await liveStore()
+        if case .loaded = store.loadState {
+            throw XCTSkip("This local StoreKit session loaded the products despite the simulated error. StoreServiceTests cover failure and retry with the scripted store.")
+        }
         // The local session reports its simulated network error as an
         // internal StoreKit error, so only "failed, with a way to retry" can be
         // checked here. StoreServiceTests check the offline wording.
