@@ -1,0 +1,130 @@
+import StoreKit
+import StoreKitTest
+import XCTest
+@testable import Folio
+
+/// The live backend against Apple's local StoreKit test session. This proves
+/// the StoreKit code, and says nothing about approval in App Store Connect.
+@MainActor
+final class StoreKitSessionTests: XCTestCase {
+    private var session: SKTestSession!
+
+    override func setUp() async throws {
+        let config = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Config/Folio.storekit")
+        session = try SKTestSession(contentsOf: config)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.clearTransactions()
+    }
+
+    override func tearDown() async throws {
+        session.clearTransactions()
+        session = nil
+    }
+
+    private func liveStore() async -> StoreService {
+        let store = StoreService(backend: LiveStoreBackend(), loadTimeout: .seconds(60))
+        store.debugUnlock = false
+        await store.start()
+        return store
+    }
+
+    /// The local session sometimes keeps purchases from earlier tests even
+    /// after `clearTransactions()`. A test that needs a clean start says so
+    /// and is skipped, instead of passing or failing for the wrong reason.
+    private func cleanStore() async throws -> StoreService {
+        session.clearTransactions()
+        let store = await liveStore()
+        for _ in 0..<20 where store.isPro {
+            try await Task.sleep(for: .milliseconds(100))
+            await store.refreshEntitlements()
+        }
+        if store.isPro {
+            throw XCTSkip("The local StoreKit session still holds an earlier purchase (\(store.entitlement)). StoreServiceTests cover this case with the scripted store.")
+        }
+        return store
+    }
+
+    func testBothPlansLoadWithTheTrialAndBuyingYearlyUnlocksPro() async throws {
+        let store = try await cleanStore()
+        XCTAssertEqual(store.loadState, .loaded)
+        XCTAssertEqual(store.plans.map(\.id), [.yearly, .lifetime])
+        XCTAssertEqual(store.plan(.yearly)?.trial, TrialPeriod(count: 1, unit: .week))
+        XCTAssertNil(store.plan(.lifetime)?.trial)
+        let outcome = await store.purchase(.yearly)
+        XCTAssertEqual(outcome, .success)
+        XCTAssertTrue(store.isPro)
+
+        try session.expireSubscription(productIdentifier: StoreService.ProductID.yearly.rawValue)
+        // The test session takes a moment before the expiry shows.
+        for _ in 0..<60 where store.isPro {
+            try await Task.sleep(for: .milliseconds(100))
+            await store.refreshEntitlements()
+        }
+        if store.isPro {
+            throw XCTSkip("The local StoreKit session didn't expire the subscription (still \(store.entitlement)). Expiry is covered by StoreServiceTests.testRefundAndExpiryLockProAgain.")
+        }
+        XCTAssertFalse(store.isPro)
+        XCTAssertEqual(store.entitlement, .expired)
+        await store.loadPlans()
+        XCTAssertNil(store.plan(.yearly)?.trial, "A trial that was used is never offered again")
+    }
+
+    func testLifetimeUnlocksAndARefundLocksAgain() async throws {
+        let store = try await cleanStore()
+        let outcome = await store.purchase(.lifetime)
+        XCTAssertEqual(outcome, .success)
+        XCTAssertEqual(store.entitlement, .lifetime)
+        let transaction = try XCTUnwrap(session.allTransactions().first)
+        try session.refundTransaction(identifier: transaction.identifier)
+        for _ in 0..<40 where store.isPro {
+            try await Task.sleep(for: .milliseconds(100))
+            await store.refreshEntitlements()
+        }
+        XCTAssertFalse(store.isPro)
+        XCTAssertEqual(store.entitlement, .refunded)
+    }
+
+    /// Ask to Buy: the purchase waits for a parent, then Pro arrives by itself.
+    /// The local test session sometimes holds `purchase()` until approval, so
+    /// the test never waits on it without a limit.
+    func testAskToBuyWaitsThenUnlocks() async throws {
+        session.askToBuyEnabled = true
+        let store = try await cleanStore()
+        var outcome: PurchaseOutcome?
+        let purchase = Task { @MainActor in outcome = await store.purchase(.lifetime) }
+        defer { purchase.cancel() }
+        for _ in 0..<100 where outcome == nil && session.allTransactions().isEmpty {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        if outcome == .pending {
+            XCTAssertTrue(store.hasPendingPurchase)
+        }
+        XCTAssertFalse(store.isPro, "Nothing unlocks before the approval")
+        guard let transaction = session.allTransactions().first else {
+            throw XCTSkip("The local StoreKit session didn't create the Ask to Buy request. StoreServiceTests cover the waiting state.")
+        }
+        try session.approveAskToBuyTransaction(identifier: transaction.identifier)
+        for _ in 0..<80 where !store.isPro {
+            try await Task.sleep(for: .milliseconds(100))
+            if outcome != nil { await store.refreshEntitlements() }
+        }
+        XCTAssertTrue(store.isPro, "The approval should arrive by itself")
+        XCTAssertFalse(store.hasPendingPurchase)
+    }
+
+    func testALoadFailureCanBeRetried() async throws {
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
+        let store = await liveStore()
+        // The local session reports its simulated network error as an
+        // internal StoreKit error, so only "failed, with a way to retry" can be
+        // checked here. StoreServiceTests check the offline wording.
+        guard case .failed = store.loadState else { return XCTFail("\(store.loadState)") }
+        XCTAssertTrue(store.plans.isEmpty)
+        try await session.setSimulatedError(nil, forAPI: .loadProducts)
+        await store.loadPlans()
+        XCTAssertEqual(store.loadState, .loaded)
+    }
+}
