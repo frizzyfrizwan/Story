@@ -2,6 +2,19 @@ import CoreText
 import UIKit
 import Vision
 
+/// One line Vision read, with how sure it was and where each part sits.
+struct OCRLine {
+    let text: String
+    /// Normalized to the image, origin at the bottom left.
+    let box: CGRect
+    let confidence: Float
+    /// The box around part of the line. Falls back to the whole line, which
+    /// covers more than needed and never less.
+    let boxOfRange: (Range<String.Index>) -> CGRect
+
+    var recognized: RecognizedLine { RecognizedLine(text: text, box: box) }
+}
+
 /// On-device text recognition and the invisible text layer that makes
 /// image-only pages searchable.
 enum OCRService {
@@ -10,7 +23,32 @@ enum OCRService {
 
         var errorDescription: String? {
             switch self {
-            case .noImage: return "The page couldn't be rendered for text recognition."
+            case .noImage: return String(localized: "The page couldn't be drawn for text recognition.")
+            }
+        }
+    }
+
+    /// English plus Simplified Chinese, the reader's own language first.
+    static var languages: [String] {
+        let preferred = Locale.preferredLanguages.first ?? "en-US"
+        return preferred.hasPrefix("zh") ? ["zh-Hans", "en-US"] : ["en-US", "zh-Hans"]
+    }
+
+    /// Reads an image on the current thread. Throws when recognition itself
+    /// failed, so "nothing written here" and "couldn't look" stay different.
+    static func read(_ cgImage: CGImage, orientation: CGImagePropertyOrientation = .up) throws -> [OCRLine] {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        request.recognitionLanguages = languages
+        request.automaticallyDetectsLanguage = true
+        try VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:]).perform([request])
+        return (request.results ?? []).compactMap { observation in
+            guard let candidate = observation.topCandidates(1).first else { return nil }
+            let text = candidate.string
+            guard !text.trimmed.isEmpty else { return nil }
+            return OCRLine(text: text, box: observation.boundingBox, confidence: candidate.confidence) { range in
+                (try? candidate.boundingBox(for: range))?.boundingBox ?? observation.boundingBox
             }
         }
     }
@@ -18,49 +56,10 @@ enum OCRService {
     static func recognize(_ image: UIImage) async throws -> [RecognizedLine] {
         guard let cgImage = image.cgImage else { throw OCRError.noImage }
         let orientation = CGImagePropertyOrientation.from(uiOrientation: image.imageOrientation)
-        return try await recognize(cgImage, orientation: orientation)
-    }
-
-    static func recognize(
-        _ cgImage: CGImage,
-        orientation: CGImagePropertyOrientation = .up
-    ) async throws -> [RecognizedLine] {
-        try await withCheckedThrowingContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let request = VNRecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.usesLanguageCorrection = true
-                request.automaticallyDetectsLanguage = true
-                let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:])
-                do {
-                    try handler.perform([request])
-                    let observations = request.results ?? []
-                    let lines = observations.compactMap { observation -> RecognizedLine? in
-                        guard let candidate = observation.topCandidates(1).first else { return nil }
-                        let text = candidate.string.trimmed
-                        guard !text.isEmpty else { return nil }
-                        return RecognizedLine(text: text, box: observation.boundingBox)
-                    }
-                    continuation.resume(returning: lines)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
+                continuation.resume(with: Result { try read(cgImage, orientation: orientation).map(\.recognized) })
             }
-        }
-    }
-
-    /// Synchronous recognition for code already running off the main thread.
-    static func recognizeNow(_ cgImage: CGImage) -> [RecognizedLine] {
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = true
-        let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
-        guard (try? handler.perform([request])) != nil else { return [] }
-        return (request.results ?? []).compactMap { observation in
-            guard let candidate = observation.topCandidates(1).first else { return nil }
-            let text = candidate.string.trimmed
-            return text.isEmpty ? nil : RecognizedLine(text: text, box: observation.boundingBox)
         }
     }
 
@@ -92,8 +91,23 @@ enum OCRService {
             // Stretch horizontally so the invisible glyphs sit on the printed ones.
             let horizontalScale = rect.width / naturalWidth
             context.textMatrix = CGAffineTransform(scaleX: horizontalScale, y: -1)
-            context.textPosition = CGPoint(x: rect.minX, y: rect.maxY - fontSize * 0.22)
-            CTLineDraw(ctLine, context)
+            let baseline = rect.maxY - fontSize * 0.22
+            // Word by word, each at its own place. Some PDFKit versions read
+            // an invisible space as nothing, which would turn "Hello Folio"
+            // into "HelloFolio" and break search; a real gap is always read.
+            let text = line.text as NSString
+            var start = 0
+            while start < text.length {
+                let space = text.rangeOfCharacter(from: .whitespaces, options: [], range: NSRange(location: start, length: text.length - start))
+                let end = space.location == NSNotFound ? text.length : space.location
+                if end > start {
+                    let word = NSAttributedString(string: text.substring(with: NSRange(location: start, length: end - start)), attributes: [.font: font])
+                    let offset = CTLineGetOffsetForStringIndex(ctLine, start, nil)
+                    context.textPosition = CGPoint(x: rect.minX + offset * horizontalScale, y: baseline)
+                    CTLineDraw(CTLineCreateWithAttributedString(word), context)
+                }
+                start = end + 1
+            }
         }
     }
 }

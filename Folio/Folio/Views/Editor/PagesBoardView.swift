@@ -20,7 +20,7 @@ struct PagesBoardView: View {
     @State private var showPhotos = false
     @State private var showImporter = false
     @State private var photoItems: [PhotosPickerItem] = []
-    @State private var shareItem: ShareItem?
+    @State private var shareSource: ShareSource?
     @State private var showAddOptions = false
 
     struct PageItem: Identifiable, Equatable {
@@ -104,8 +104,8 @@ struct PagesBoardView: View {
                     selection.removeAll()
                 }
             }
-            .sheet(item: $shareItem) { item in
-                ShareSheet(items: [item.url])
+            .sheet(item: $shareSource) { source in
+                ShareReviewSheet(source: source)
             }
             .fullScreenCover(isPresented: $showScanner) {
                 DocumentScannerView(
@@ -181,7 +181,7 @@ struct PagesBoardView: View {
                 model.rotate(pages: selectedIndices, by: 90)
             }
             barButton("Share", symbol: "square.and.arrow.up") {
-                shareItem = model.extract(pages: selectedIndices)
+                shareSource = model.shareSource(pages: selectedIndices)
             }
             barButton("Delete", symbol: "trash", role: .destructive) {
                 confirmDelete = true
@@ -216,7 +216,7 @@ struct PagesBoardView: View {
         Button("Rotate left", systemImage: "rotate.left") { model.rotate(pages: [index], by: -90) }
         Button("Duplicate", systemImage: "plus.square.on.square") { model.duplicate(page: index) }
         Button("Insert blank page after", systemImage: "doc.badge.plus") { model.insertBlankPage(after: index) }
-        Button("Share this page", systemImage: "square.and.arrow.up") { shareItem = model.extract(pages: [index]) }
+        Button("Share this page", systemImage: "square.and.arrow.up") { shareSource = model.shareSource(pages: [index]) }
         Divider()
         Button("Delete page", systemImage: "trash", role: .destructive) { model.delete(pages: [index]) }
     }

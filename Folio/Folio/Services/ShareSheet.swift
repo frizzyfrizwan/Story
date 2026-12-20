@@ -5,12 +5,13 @@ import UniformTypeIdentifiers
 /// The system share sheet.
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
-    var onComplete: (() -> Void)?
+    /// True when the file went somewhere.
+    var onComplete: ((Bool) -> Void)?
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, _, _, _ in
-            onComplete?()
+        controller.completionWithItemsHandler = { _, completed, _, _ in
+            onComplete?(completed)
         }
         return controller
     }
@@ -21,7 +22,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// "Save to Files" using the document picker in export mode.
 struct DocumentExporter: UIViewControllerRepresentable {
     let url: URL
-    var onComplete: (() -> Void)?
+    var onComplete: ((Bool) -> Void)?
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
@@ -34,18 +35,18 @@ struct DocumentExporter: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onComplete: onComplete) }
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let onComplete: (() -> Void)?
+        let onComplete: ((Bool) -> Void)?
 
-        init(onComplete: (() -> Void)?) {
+        init(onComplete: ((Bool) -> Void)?) {
             self.onComplete = onComplete
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onComplete?()
+            onComplete?(true)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            onComplete?()
+            onComplete?(false)
         }
     }
 }

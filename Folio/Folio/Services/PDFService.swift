@@ -102,26 +102,52 @@ enum PDFService {
 
     // MARK: - Rendering
 
-    /// Renders a page (with its annotations) to a bitmap.
+    /// The longest side, in pixels, of any page Folio turns into an image.
+    /// A poster-sized page is drawn at a lower resolution instead of failing.
+    static let maxRasterSide: CGFloat = 4200
+
+    /// Renders what a reader sees: upright, cropped, with annotations.
     static func render(page: PDFPage, scale: CGFloat) -> UIImage {
-        let size = page.bounds(for: .mediaBox).size
+        let size = PageGeometry(page: page).displaySize
+        let longest = max(size.width, size.height, 1)
         let format = UIGraphicsImageRendererFormat.default()
-        format.scale = scale
+        format.scale = min(scale, maxRasterSide / longest)
         format.opaque = true
+        format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            let cg = context.cgContext
             UIColor.white.setFill()
-            cg.fill(CGRect(origin: .zero, size: size))
-            cg.translateBy(x: 0, y: size.height)
-            cg.scaleBy(x: 1, y: -1)
-            page.draw(with: .mediaBox, to: cg)
+            context.cgContext.fill(CGRect(origin: .zero, size: size))
+            draw(page, size: size, in: context.cgContext)
         }
     }
 
-    /// Re-draws the page, with all of its annotations, into a fresh PDF page.
-    /// Vector content stays vector; annotations become part of the page.
+    /// Draws the page as displayed into a UIKit (top-left origin) context.
+    static func draw(_ page: PDFPage, size: CGSize, in cg: CGContext) {
+        cg.saveGState()
+        cg.clip(to: CGRect(origin: .zero, size: size))
+        cg.translateBy(x: 0, y: size.height)
+        cg.scaleBy(x: 1, y: -1)
+        // PDFKit turns and crops the page itself for this box.
+        page.draw(with: .cropBox, to: cg)
+        cg.restoreGState()
+    }
+
+    /// Re-draws the page, with all of its annotations, into a fresh upright
+    /// PDF page. Vector content stays vector; annotations become part of it.
     static func flatten(page: PDFPage) -> PDFPage? {
         pageByRedrawing(page) { _, _ in }
+    }
+
+    /// Flattens the page and draws images on top. Rectangles are in the
+    /// page's own space.
+    static func page(_ page: PDFPage, stamping stamps: [(image: UIImage, rect: CGRect)]) -> PDFPage? {
+        let geometry = PageGeometry(page: page)
+        return pageByRedrawing(page) { _, size in
+            for stamp in stamps {
+                let rect = geometry.displayRect(stamp.rect)
+                stamp.image.draw(in: CGRect(x: rect.minX, y: size.height - rect.maxY, width: rect.width, height: rect.height))
+            }
+        }
     }
 
     /// Re-draws the page and adds an invisible OCR text layer on top.
@@ -137,31 +163,14 @@ enum PDFService {
         _ page: PDFPage,
         overlay: (CGContext, CGSize) -> Void
     ) -> PDFPage? {
-        let size = page.bounds(for: .mediaBox).size
+        let size = PageGeometry(page: page).displaySize
         guard size.width > 0, size.height > 0 else { return nil }
-        let bounds = CGRect(origin: .zero, size: size)
-        let data = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
             context.beginPage()
-            let cg = context.cgContext
-            cg.saveGState()
-            cg.translateBy(x: 0, y: size.height)
-            cg.scaleBy(x: 1, y: -1)
-            page.draw(with: .mediaBox, to: cg)
-            cg.restoreGState()
-            overlay(cg, size)
+            draw(page, size: size, in: context.cgContext)
+            overlay(context.cgContext, size)
         }
         return PDFDocument(data: data)?.page(at: 0)
-    }
-
-    /// A copy of the document with every annotation burned into the pages.
-    static func flattenedCopy(of document: PDFDocument) -> PDFDocument {
-        let copy = PDFDocument()
-        for page in document.allPages {
-            if let flat = flatten(page: page) {
-                copy.insert(flat, at: copy.pageCount)
-            }
-        }
-        return copy
     }
 
     /// A new document containing copies of the given pages, in order.
