@@ -14,11 +14,11 @@ final class LibraryStore {
 
         var errorDescription: String? {
             switch self {
-            case .notAPDF: return "That file isn't a PDF Folio can open."
-            case .encrypted: return "This PDF is password protected."
-            case .wrongPassword: return "That password didn't unlock the PDF."
-            case .writeFailed: return "The document couldn't be saved."
-            case .missing: return "That document is no longer in your library."
+            case .notAPDF: return String(localized: "That file isn't a PDF Folio can open.")
+            case .encrypted: return String(localized: "This PDF is password protected.")
+            case .wrongPassword: return String(localized: "That password didn't unlock the PDF.")
+            case .writeFailed: return String(localized: "The document couldn't be saved.")
+            case .missing: return String(localized: "That document is no longer in your library.")
             }
         }
     }
@@ -79,17 +79,21 @@ final class LibraryStore {
         documents.first { $0.id == id }
     }
 
-    /// A URL whose file name matches the document's display name, for sharing.
+    /// A copy named after the document, for handing over the editable file.
     func shareableURL(for record: DocumentRecord) throws -> URL {
-        let exportDir = fileManager.temporaryDirectory.appendingPathComponent("Share", isDirectory: true)
-        try fileManager.createDirectory(at: exportDir, withIntermediateDirectories: true)
-        let safeName = record.name.replacingOccurrences(of: "/", with: "-")
-        let url = exportDir.appendingPathComponent("\(safeName).pdf")
-        if fileManager.fileExists(atPath: url.path) {
-            try fileManager.removeItem(at: url)
-        }
+        let url = try ShareFolder.make().appendingPathComponent(ShareFolder.fileName(for: record.name))
         try fileManager.copyItem(at: fileURL(for: record.id), to: url)
         return url
+    }
+
+    /// The saved document, for the share review.
+    func shareSource(for record: DocumentRecord) -> ShareSource {
+        let url = fileURL(for: record.id)
+        return ShareSource(title: record.name, pages: nil, isSample: record.isSampleDocument) {
+            try await Task.detached(priority: .userInitiated) {
+                do { return try Data(contentsOf: url) } catch { throw ExportProblem.cannotOpen }
+            }.value
+        }
     }
 
     // MARK: - Index
@@ -167,12 +171,12 @@ final class LibraryStore {
         return document
     }
 
-    func add(document: PDFDocument, name: String, isScanned: Bool) async throws -> DocumentRecord {
+    func add(document: PDFDocument, name: String, isScanned: Bool, isSample: Bool = false) async throws -> DocumentRecord {
         guard let data = document.dataRepresentation() else { throw LibraryError.writeFailed }
-        return try await add(data: data, name: name, isScanned: isScanned)
+        return try await add(data: data, name: name, isScanned: isScanned, isSample: isSample)
     }
 
-    private func add(data: Data, name: String, isScanned: Bool) async throws -> DocumentRecord {
+    private func add(data: Data, name: String, isScanned: Bool, isSample: Bool = false) async throws -> DocumentRecord {
         let probe = try await Self.probe(data)
         let id = UUID()
         try data.write(to: fileURL(for: id), options: .atomic)
@@ -186,7 +190,8 @@ final class LibraryStore {
             fileSize: Int64(data.count),
             isScanned: isScanned,
             hasTextLayer: probe.hasText,
-            textSnippet: probe.snippet
+            textSnippet: probe.snippet,
+            isSample: isSample ? true : nil
         )
         documents.insert(record, at: 0)
         saveIndex()
@@ -267,6 +272,18 @@ final class LibraryStore {
         guard let index = documents.firstIndex(where: { $0.id == record.id }) else { return }
         documents[index] = record
         saveIndex()
+    }
+
+    func endSample(_ id: UUID) {
+        guard var record = document(id: id), record.isSampleDocument else { return }
+        record.isSample = nil
+        update(record)
+    }
+
+    func setPendingBlanks(_ count: Int, for id: UUID) {
+        guard var record = document(id: id) else { return }
+        record.pendingBlanks = count > 0 ? count : nil
+        update(record)
     }
 
     func rename(_ id: UUID, to newName: String) {

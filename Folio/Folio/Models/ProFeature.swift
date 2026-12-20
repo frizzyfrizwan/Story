@@ -13,29 +13,29 @@ enum ProFeature: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .fillForMe: return "Fill it for me"
-        case .askFolio: return "Ask Folio"
-        case .ocrScan: return "Scan to searchable PDF"
-        case .recognizeText: return "Recognize text"
-        case .smartRedact: return "Smart Redact"
-        case .signatureVault: return "Signature vault"
+        case .fillForMe: return String(localized: "Fill it for me")
+        case .askFolio: return String(localized: "Ask Folio")
+        case .ocrScan: return String(localized: "Scan to searchable PDF")
+        case .recognizeText: return String(localized: "Recognize text")
+        case .smartRedact: return String(localized: "Smart Redact")
+        case .signatureVault: return String(localized: "Signature vault")
         }
     }
 
     var detail: String {
         switch self {
         case .fillForMe:
-            return "Folio finds every blank, even on a photo of a paper form, and fills in your details, signature and initials for you to check."
+            return String(localized: "Folio looks for the blanks on a form and puts your saved details in them. You check every answer before anything is added.")
         case .askFolio:
-            return "Say what you want, like \u{201C}sign page 3 and black out my account number\u{201D}, and Folio does it."
+            return String(localized: "Say what you want, like “sign page 3 and black out my account number”. Folio shows you its plan first.")
         case .ocrScan:
-            return "Every scan gets an invisible text layer so you can search, select and copy it."
+            return String(localized: "Scans get an invisible text layer, so you can search, select and copy them.")
         case .recognizeText:
-            return "Give any image-only PDF real text with on-device OCR."
+            return String(localized: "Give an image-only PDF real text, read on your device.")
         case .smartRedact:
-            return "Find emails, phone numbers, card numbers and names, then black them out for good."
+            return String(localized: "Folio looks for ID, card, account and phone numbers and emails. You choose what to black out for good.")
         case .signatureVault:
-            return "Keep as many signatures and initials as you like, ready to place."
+            return String(localized: "Keep more than one signature or set of initials, ready to place.")
         }
     }
 

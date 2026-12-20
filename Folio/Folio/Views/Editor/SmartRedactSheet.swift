@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// Finds sensitive text across the document and redacts it for good.
+/// Finds private text across the document and blacks it out for good.
+/// ID, card and account numbers start chosen; contact details don't.
 struct SmartRedactSheet: View {
     let model: EditorViewModel
 
     @State private var candidates: [RedactionCandidate] = []
+    @State private var problems: [PageCheck] = []
+    @State private var failed = false
     @State private var isScanning = true
     @State private var customTerm = ""
     @State private var customTerms: [String] = []
@@ -51,7 +54,7 @@ struct SmartRedactSheet: View {
                 } header: {
                     Text("Search for more")
                 } footer: {
-                    Text("Folio automatically looks for email addresses, phone numbers, links, street addresses, card numbers and ID numbers.")
+                    Text("Folio looks for email addresses, phone numbers, street addresses, card, account and ID numbers. It can miss things, so look over the pages too.")
                 }
 
                 if isScanning {
@@ -62,15 +65,25 @@ struct SmartRedactSheet: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                } else if candidates.isEmpty {
+                } else if failed {
                     Section {
                         ContentUnavailableView(
-                            "Nothing sensitive found",
-                            systemImage: "checkmark.shield",
-                            description: Text("Add a term above to redact specific words.")
+                            "The document couldn't be checked",
+                            systemImage: "exclamationmark.triangle",
+                            description: Text("Close this and try again.")
+                        )
+                    }
+                } else if candidates.isEmpty {
+                    problemSection
+                    Section {
+                        ContentUnavailableView(
+                            "No matches found",
+                            systemImage: "doc.text.magnifyingglass",
+                            description: Text("Folio can miss things. Add a word above, or draw boxes over anything when you share.")
                         )
                     }
                 } else {
+                    problemSection
                     ForEach(kinds) { kind in
                         Section {
                             ForEach(indices(for: kind), id: \.self) { index in
@@ -90,7 +103,7 @@ struct SmartRedactSheet: View {
                     }
                 }
             }
-            .navigationTitle("Smart Redact")
+            .navigationTitle("Black out private text")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -109,7 +122,7 @@ struct SmartRedactSheet: View {
                 Button {
                     confirm = true
                 } label: {
-                    Text(selectedCount == 0 ? "Redact" : "Redact \(selectedCount) item\(selectedCount == 1 ? "" : "s")")
+                    Text(selectedCount == 0 ? String(localized: "Black out") : String(localized: "Black out \(selectedCount)"))
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -121,16 +134,36 @@ struct SmartRedactSheet: View {
             }
             .task(id: customTerms) { await scan() }
             .confirmationDialog(
-                "Redact \(selectedCount) item\(selectedCount == 1 ? "" : "s")?",
+                selectedCount == 1 ? String(localized: "Black out 1 item?") : String(localized: "Black out \(selectedCount) items?"),
                 isPresented: $confirm,
                 titleVisibility: .visible
             ) {
-                Button("Redact permanently", role: .destructive) { apply() }
+                Button("Black out for good", role: .destructive) { apply() }
             } message: {
-                Text("Affected pages are converted to images so the hidden text can't be recovered, then re-scanned so everything else stays searchable. You can still undo before closing the document.")
+                Text("Those pages become pictures with the words removed, then Folio reads them again so the rest can still be searched. If any page can't be done, nothing changes. You can undo until you close the document, and your original file is kept.")
             }
         }
         .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private var problemSection: some View {
+        if !problems.isEmpty {
+            Section {
+                ForEach(problems) { check in
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Page \(check.pageIndex + 1)")
+                            Text(check.problem?.message ?? "").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "eye.trianglebadge.exclamationmark").foregroundStyle(.orange)
+                    }
+                }
+            } header: {
+                Text("Check these pages yourself")
+            }
+        }
     }
 
     private func indices(for kind: RedactionCandidate.Kind) -> [Int] {
@@ -146,17 +179,17 @@ struct SmartRedactSheet: View {
 
     private func scan() async {
         isScanning = true
-        let document = model.document
-        let terms = customTerms
-        let previouslyDeselected = Set(candidates.filter { !$0.isSelected }.map { "\($0.pageIndex)|\($0.text)" })
-        let found = await Task.detached(priority: .userInitiated) {
-            RedactionFinder.find(in: document, customTerms: terms)
-        }.value
-        candidates = found.map { candidate in
+        let previous = Dictionary(candidates.map { ("\($0.pageIndex)|\($0.text)", $0.isSelected) }, uniquingKeysWith: { first, _ in first })
+        guard let report = await model.findPrivateText(terms: customTerms) else {
+            failed = true
+            isScanning = false
+            return
+        }
+        failed = false
+        problems = report.problemPages
+        candidates = report.candidates.map { candidate in
             var copy = candidate
-            if previouslyDeselected.contains("\(candidate.pageIndex)|\(candidate.text)") {
-                copy.isSelected = false
-            }
+            if let chosen = previous["\(candidate.pageIndex)|\(candidate.text)"] { copy.isSelected = chosen }
             return copy
         }
         isScanning = false

@@ -18,9 +18,9 @@ extension Date {
             let formatter = DateFormatter()
             formatter.timeStyle = .short
             formatter.dateStyle = .none
-            return "Today, \(formatter.string(from: self))"
+            return String(localized: "Today, \(formatter.string(from: self))", comment: "When a document was last changed, such as Today, 5:36 PM")
         }
-        if calendar.isDateInYesterday(self) { return "Yesterday" }
+        if calendar.isDateInYesterday(self) { return String(localized: "Yesterday") }
         let days = calendar.dateComponents([.day], from: self, to: .now).day ?? 0
         if days < 7 {
             let formatter = DateFormatter()
@@ -43,6 +43,60 @@ extension Date {
 
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Full-width letters, digits and punctuation in their usual form, and one
+    /// kind of space and dash. The length never changes, so ranges line up.
+    var foldingWidth: String {
+        var units = Array(utf16)
+        for index in units.indices {
+            switch units[index] {
+            case 0xFF01...0xFF5E: units[index] -= 0xFEE0
+            case 0x3000, 0x00A0, 0x2007, 0x2009, 0x202F: units[index] = 0x20
+            case 0x2010...0x2015, 0x2212: units[index] = 0x2D
+            case 0x2E80...0x2FD5: units[index] = Self.ideograph(forRadical: units[index]) ?? units[index]
+            default: break
+            }
+        }
+        return String(decoding: units, as: UTF16.self)
+    }
+
+    /// Some fonts draw 页 and the radical ⻚ with the same glyph, and some
+    /// PDFKit versions read the radical back, so "签署页" comes out as
+    /// "签署⻚". Each radical maps to one character, so lengths stay the same.
+    private static func ideograph(forRadical unit: UInt16) -> UInt16? {
+        if (0x2F00...0x2FD5).contains(unit), let scalar = Unicode.Scalar(unit) {
+            let folded = String(Character(scalar)).precomposedStringWithCompatibilityMapping.utf16
+            return folded.count == 1 ? folded.first : nil
+        }
+        return simplifiedRadicals[unit]
+    }
+
+    private static let simplifiedRadicals: [UInt16: UInt16] = {
+        let pairs: [(Character, Character)] = [
+            ("⻅", "见"), ("⻆", "角"), ("⻈", "讠"), ("⻉", "贝"), ("⻋", "车"), ("⻓", "长"), ("⻔", "门"),
+            ("⻙", "韦"), ("⻚", "页"), ("⻛", "风"), ("⻜", "飞"), ("⻝", "食"), ("⻠", "饣"), ("⻢", "马"),
+            ("⻣", "骨"), ("⻤", "鬼"), ("⻥", "鱼"), ("⻦", "鸟"), ("⻧", "卤"), ("⻨", "麦"), ("⻩", "黄"),
+            ("⻪", "黾"), ("⻬", "齐"), ("⻮", "齿"), ("⻰", "龙"), ("⻳", "龟"), ("⻄", "西"), ("⻘", "青"),
+        ]
+        var map: [UInt16: UInt16] = [:]
+        for (radical, ideograph) in pairs {
+            guard let from = String(radical).utf16.first, let to = String(ideograph).utf16.first,
+                  String(radical).utf16.count == 1, String(ideograph).utf16.count == 1,
+                  (0x2E80...0x2EFF).contains(from) else { continue }
+            map[from] = to
+        }
+        return map
+    }()
+
+    /// "Sign on page 3" → "sign on page 3"
+    var lowercasedFirst: String {
+        guard let first, first.isUppercase, !containsChinese else { return self }
+        return first.lowercased() + dropFirst()
+    }
+
+    var containsChinese: Bool {
+        unicodeScalars.contains { (0x3400...0x9FFF).contains($0.value) }
+    }
 
     /// A sensible document name derived from a file name.
     var asDocumentName: String {
@@ -213,9 +267,9 @@ extension PDFPage {
         return !string.trimmed.isEmpty
     }
 
-    /// The page's display size (accounts for rotation).
+    /// The page's size as a reader sees it, after cropping and turning.
     var displaySize: CGSize {
-        bounds(for: .cropBox).size
+        PageGeometry(page: self).displaySize
     }
 }
 

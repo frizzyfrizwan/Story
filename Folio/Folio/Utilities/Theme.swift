@@ -12,6 +12,14 @@ enum FolioTheme {
     static var subtle: Color { Color(uiColor: .tertiarySystemFill) }
     static var ink: Color { Color.primary }
     static var pro: Color { Color(red: 0.98, green: 0.62, blue: 0.14) }
+    /// The Pro accent dark enough to read as text or a thin symbol.
+    static var proInk: Color {
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 1.0, green: 0.72, blue: 0.35, alpha: 1)
+                : UIColor(red: 0.64, green: 0.34, blue: 0.0, alpha: 1)
+        })
+    }
 }
 
 /// A floating, blurred surface used for the dock, toolbars and overlays.

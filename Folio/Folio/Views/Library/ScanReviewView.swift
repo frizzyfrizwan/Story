@@ -111,7 +111,7 @@ struct ScanReviewView: View {
             }
             .overlay {
                 if isBuilding {
-                    BusyOverlay(message: recognize ? "Recognizing text…" : "Creating PDF…", progress: progress)
+                    BusyOverlay(message: recognize ? String(localized: "Recognizing text…") : String(localized: "Creating PDF…"), progress: progress)
                 }
             }
             .interactiveDismissDisabled(isBuilding)

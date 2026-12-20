@@ -21,6 +21,7 @@ struct EditorView: View {
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var confirmRecognize = false
     @State private var calendarItem: DocumentBrief.DueItem?
+    @State private var confirmEditableExport = false
 
     private var showsBrief: Bool {
         !model.isFinding && !model.isBriefDismissed && model.mode == .read
@@ -70,17 +71,24 @@ struct EditorView: View {
         .sheet(item: $model.activeSheet) { sheet in
             sheetContent(sheet)
         }
-        .sheet(item: $model.shareItem) { item in
-            ShareSheet(items: [item.url])
+        .sheet(item: $model.shareSource) { source in
+            ShareReviewSheet(source: source)
         }
-        .sheet(item: $model.exportItem) { item in
-            DocumentExporter(url: item.url)
+        .sheet(item: $model.exportItem, onDismiss: { ShareFolder.removeAll() }) { item in
+            DocumentExporter(url: item.url) { _ in model.exportItem = nil }
+        }
+        .confirmationDialog("Export the editable file?", isPresented: $confirmEditableExport, titleVisibility: .visible) {
+            Button("Export editable file") {
+                Task { await model.exportEditableOriginal() }
+            }
+        } message: {
+            Text("This is Folio's working file. Notes stay editable, and anything you covered or replaced is still inside it for anyone who looks. To send it to someone, use Share or save a copy.")
         }
         .sheet(item: $calendarItem) { item in
             CalendarEventSheet(
                 title: item.title,
                 date: item.date,
-                notes: "From \(model.record.name) in Folio",
+                notes: String(localized: "From \(model.record.name) in Folio"),
                 onDone: { calendarItem = nil }
             )
             .ignoresSafeArea()
@@ -133,14 +141,35 @@ struct EditorView: View {
             Task { await model.saveNow() }
         }
         .task { model.loadBrief() }
+        .task { await applyIntent() }
+        #if DEBUG
         .task { await applyDemoScreenIfNeeded() }
+        #endif
     }
 
+    /// The home screen's "Fill & sign" opens the fill screen once the page is up.
+    private func applyIntent() async {
+        guard let intent = router.takeIntent(for: model.record.id) else { return }
+        try? await Task.sleep(for: .milliseconds(450))
+        switch intent {
+        case .fill: openFill()
+        case .share: model.shareSource = model.shareSource()
+        }
+    }
+
+    /// Anyone can see what Folio would fill. Pro is only asked for when the
+    /// answers go onto a real form.
     private func openFill() {
-        guard router.requirePro(.fillForMe, store: store) else { return }
-        model.activeSheet = .fillForm
+        model.openFill(.everything)
     }
 
+    /// The practice form is free from start to finish.
+    private func allowed(_ feature: ProFeature, then open: @escaping () -> Void) {
+        guard model.record.isSampleDocument || router.requirePro(feature, store: store, resume: open) else { return }
+        open()
+    }
+
+    #if DEBUG
     /// Demo/screenshot mode: open a specific screen once the editor is up.
     private func applyDemoScreenIfNeeded() async {
         guard let screen = router.pendingDemoScreen else { return }
@@ -163,13 +192,14 @@ struct EditorView: View {
         case "fill":
             model.activeSheet = .fillForm
         case "share":
-            model.activeSheet = .shareSafely
+            model.shareSource = model.shareSource()
         case "ask":
             model.activeSheet = .askFolio
         default:
             break
         }
     }
+    #endif
 
     // MARK: - Chrome
 
@@ -234,16 +264,13 @@ struct EditorView: View {
                     openFill()
                 }
                 Button(proTitle("Ask Folio"), systemImage: "sparkles") {
-                    guard router.requirePro(.askFolio, store: store) else { return }
-                    model.activeSheet = .askFolio
+                    allowed(.askFolio) { model.activeSheet = .askFolio }
                 }
                 Button(proTitle("Recognize text"), systemImage: "text.magnifyingglass") {
-                    guard router.requirePro(.recognizeText, store: store) else { return }
-                    confirmRecognize = true
+                    allowed(.recognizeText) { confirmRecognize = true }
                 }
-                Button(proTitle("Smart Redact"), systemImage: "eye.slash") {
-                    guard router.requirePro(.smartRedact, store: store) else { return }
-                    model.activeSheet = .smartRedact
+                Button(proTitle("Black out private text"), systemImage: "eye.slash") {
+                    allowed(.smartRedact) { model.activeSheet = .smartRedact }
                 }
             }
             Section("Add pages") {
@@ -257,14 +284,11 @@ struct EditorView: View {
                 }
             }
             Section("Share") {
-                Button("Share safely", systemImage: "checkmark.shield") {
-                    model.activeSheet = .shareSafely
+                Button("Share or save a copy", systemImage: "square.and.arrow.up") {
+                    model.shareSource = model.shareSource()
                 }
-                Button("Share the PDF as it is", systemImage: "square.and.arrow.up") {
-                    Task { await model.prepareShare(flattened: false) }
-                }
-                Button("Save to Files", systemImage: "folder") {
-                    Task { await model.prepareExportToFiles() }
+                Button("Export the editable file", systemImage: "doc.badge.gearshape") {
+                    confirmEditableExport = true
                 }
             }
             Section {
@@ -283,8 +307,9 @@ struct EditorView: View {
         .accessibilityLabel("More")
     }
 
-    private func proTitle(_ title: String) -> String {
-        store.isPro ? title : "\(title) · Pro"
+    private func proTitle(_ title: LocalizedStringResource) -> String {
+        let text = String(localized: title)
+        return store.isPro || model.record.isSampleDocument ? text : String(localized: "\(text) · Pro")
     }
 
     private var bottomControls: some View {
@@ -314,11 +339,13 @@ struct EditorView: View {
     private var modeHint: String? {
         switch model.mode {
         case .text:
-            return "Tap a line to retype it · Tap empty space to add text"
+            return String(localized: "Tap a line to retype it · Tap empty space to add text")
         case .markup where model.markupTool == .eraser:
-            return "Tap or drag over a stroke to erase it"
+            return String(localized: "Tap or drag over a stroke to erase it")
         case .markup:
-            return settings.drawWithFinger ? "One finger draws · Two fingers scroll" : "Apple Pencil draws · Finger scrolls"
+            return settings.drawWithFinger
+                ? String(localized: "One finger draws · Two fingers scroll")
+                : String(localized: "Apple Pencil draws · Finger scrolls")
         case .read, .sign:
             return nil
         }
@@ -337,8 +364,6 @@ struct EditorView: View {
             DocumentInfoSheet(model: model)
         case .fillForm:
             FillFormSheet(model: model)
-        case .shareSafely:
-            ShareSafelySheet(model: model)
         case .askFolio:
             AskFolioSheet(model: model)
         }
@@ -363,7 +388,7 @@ struct EditorView: View {
         }
         photoItems = []
         guard !images.isEmpty else {
-            model.toast = .error("Those photos couldn't be loaded.")
+            model.toast = .error(String(localized: "Those photos couldn't be loaded."))
             return
         }
         await addPages(from: images)

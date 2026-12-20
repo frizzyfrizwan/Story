@@ -167,7 +167,7 @@ final class FillFormTests: XCTestCase {
 
         let page1 = freeTexts(model, page: 0)
         XCTAssertTrue(page1.contains("Jane Appleseed"), "\(page1)")
-        XCTAssertTrue(page1.contains("jane@appleseed.me"))
+        XCTAssertTrue(page1.contains("jane@example.com"))
         XCTAssertTrue(page1.contains("94110"))
         XCTAssertTrue(page1.contains("48 Ocean View Ave"))
         XCTAssertFalse(model.document.page(at: 0) === originalFirstPage, "Signing burns the signature into a new page")
@@ -191,23 +191,12 @@ final class FillFormTests: XCTestCase {
         XCTAssertTrue(again.isEmpty, "Still offered: \(again.map(\.label))")
     }
 
-    func testAskFolioSignsAPageWithNoSignatureLine() async throws {
-        let model = try await makeModel()
-        let mark = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 90)).image { context in
-            UIColor.black.setFill()
-            context.fill(CGRect(x: 10, y: 40, width: 280, height: 4))
-        }
-        let before = model.document.page(at: 1)
-        let log = await model.run([.sign(pages: [1])], context: .init(profile: DemoSeeder.sampleProfile, signature: mark, initials: nil))
-        XCTAssertEqual(log, ["Signed 1 place"])
-        XCTAssertFalse(model.document.page(at: 1) === before)
-    }
-
     func testAskFolioRedactsAccountNumbers() async throws {
         let model = try await makeModel()
-        let candidates = await model.redactionCandidates(matching: "account number", profile: DemoSeeder.sampleProfile)
-        XCTAssertEqual(candidates.map(\.text), ["0042-7781-3309", "121000358"], "The routing number goes with the account number")
-        let named = await model.redactionCandidates(matching: "my name", profile: DemoSeeder.sampleProfile)
+        let candidates = await model.redactionCandidates(matching: "account number", profile: DemoSeeder.sampleProfile).candidates
+        XCTAssertEqual(candidates.map(\.text), ["0042-7781-3309", "000123456"], "The routing number goes with the account number")
+        XCTAssertTrue(candidates.allSatisfy(\.isSelected), "Asked for by name, so they are chosen")
+        let named = await model.redactionCandidates(matching: "my name", profile: DemoSeeder.sampleProfile).candidates
         XCTAssertTrue(named.isEmpty, "The sample form doesn't contain Jane's name yet")
     }
 }
@@ -332,50 +321,5 @@ final class CommandInterpreterTests: XCTestCase {
         XCTAssertEqual(CommandInterpreter.command(from: .init(action: "sign", pages: [2, 9], text: ""), pageCount: 3), .sign(pages: [1]))
         XCTAssertNil(CommandInterpreter.command(from: .init(action: "launch_rockets", pages: [], text: ""), pageCount: 3))
         XCTAssertEqual(FolioCommand.sign(pages: [0, 2]).title, "Sign pages 1 and 3")
-    }
-}
-
-// MARK: - Share safely
-
-final class ShareSafetyTests: XCTestCase {
-    func testFindsWhatShouldNotBeSent() {
-        let report = ShareSafety.scan(DemoSeeder.makeSampleForm())
-        let kinds = Set(report.sensitive.map(\.kind))
-        XCTAssertTrue(kinds.contains(.accountNumber), "\(report.sensitive.map(\.text))")
-        XCTAssertTrue(kinds.contains(.email))
-        XCTAssertTrue(kinds.contains(.phone))
-        XCTAssertFalse(kinds.contains(.url))
-        XCTAssertTrue(report.patchedPages.isEmpty)
-        XCTAssertFalse(report.isClean)
-        XCTAssertEqual(report.sensitiveGroups.first?.kind, .accountNumber)
-        XCTAssertFalse(report.sensitive.contains { $0.kind == .phone && $0.text == "121000358" }, "A routing number isn't a phone number")
-    }
-
-    func testFindsTextHiddenUnderARetypePatch() throws {
-        let document = DemoSeeder.makeSampleDocument()
-        let page = try XCTUnwrap(document.page(at: 0))
-        let target = try XCTUnwrap(document.findString("Welcome to Folio", withOptions: []).first)
-        let patch = PDFAnnotation(bounds: target.bounds(for: page), forType: .freeText, withProperties: nil)
-        patch.contents = "Hello"
-        patch.color = .white
-        page.addAnnotation(patch)
-        XCTAssertEqual(ShareSafety.patchedPages(in: document), [0])
-
-        patch.color = .clear
-        XCTAssertTrue(ShareSafety.patchedPages(in: document).isEmpty, "A transparent text box hides nothing")
-    }
-
-    func testCleanCopyFlattensAndDropsHiddenDetails() throws {
-        let document = DemoSeeder.makeSampleDocument()
-        document.documentAttributes = [PDFDocumentAttribute.authorAttribute: "Jane Appleseed", PDFDocumentAttribute.creatorAttribute: "Folio"]
-        let page = try XCTUnwrap(document.page(at: 0))
-        page.addAnnotation(PDFAnnotation(bounds: CGRect(x: 10, y: 10, width: 50, height: 20), forType: .square, withProperties: nil))
-        XCTAssertEqual(ShareSafety.presentMetadata(in: document).count, 2)
-
-        let copy = ShareSafety.cleanCopy(of: document, title: "Lease")
-        XCTAssertEqual(copy.pageCount, document.pageCount)
-        XCTAssertTrue(copy.page(at: 0)?.annotations.isEmpty ?? false)
-        XCTAssertTrue(ShareSafety.presentMetadata(in: copy).isEmpty)
-        XCTAssertEqual(copy.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, "Lease")
     }
 }

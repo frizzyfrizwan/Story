@@ -27,8 +27,9 @@ All of it uses the repository secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER
 2. **App Privacy.** App Store tab › App Privacy › Get Started › "No, we do not collect data from this app". Publish.
 3. **Age rating.** App Information › Age Rating › answer every question "None" / "No". Result: 4+.
 4. **Review contact.** Version page › App Review Information: your name, phone and email. Sign-in required: off.
-5. **Attach the purchases.** Version page › In-App Purchases and Subscriptions › select **Folio Pro (Yearly)** and **Folio Pro (Lifetime)**. First purchases must be submitted together with an app version.
-6. **Pick the build** on the version page (the newest TestFlight build of 1.0.0), then **Add for Review** › **Submit to App Review**.
+5. **Attach the purchases.** Version page › In-App Purchases and Subscriptions › select **Folio Pro (Yearly)** and **Folio Pro (Lifetime)**. A first subscription and a first in-app purchase are only reviewed together with an app version: if this section is skipped, the version can go live while both products stay unapproved, and nobody can buy Pro.
+6. **Pick the build** on the version page (the newest TestFlight build of the version you're submitting), check that both products are still listed under In-App Purchases and Subscriptions, then **Add for Review** › **Submit to App Review**.
+7. **After approval**, buy the yearly plan on a real iPhone with a Sandbox account and restore it on a second device. Local StoreKit tests don't prove that the App Store will sell the products.
 
 Review usually takes one to two days. The version is set to release automatically once approved.
 
