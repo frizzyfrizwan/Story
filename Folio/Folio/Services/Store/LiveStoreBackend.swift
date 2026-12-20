@@ -1,5 +1,6 @@
 import Foundation
 import StoreKit
+import UIKit
 
 /// Talks to the real App Store through StoreKit 2.
 @MainActor
@@ -84,10 +85,25 @@ final class LiveStoreBackend: StoreBackend {
         return lapsed
     }
 
+    /// The window the person is looking at, or any of Folio's windows.
+    static func purchaseScene() -> UIScene? {
+        let scenes = UIApplication.shared.connectedScenes.filter { $0 is UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
+            ?? scenes.first
+    }
+
     func purchase(_ id: StoreService.ProductID) async -> PurchaseOutcome {
         guard let product = products[id] else { return .failed(.notForSale) }
         do {
-            switch try await product.purchase() {
+            // StoreKit is told which window shows the confirmation. Without
+            // it, iPadOS 26 can wait forever with no sheet on screen.
+            let result = if let scene = Self.purchaseScene() {
+                try await product.purchase(confirmIn: scene)
+            } else {
+                try await product.purchase()
+            }
+            switch result {
             case .success(.verified(let transaction)):
                 await transaction.finish()
                 return .success
