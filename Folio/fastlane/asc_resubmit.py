@@ -73,6 +73,51 @@ def newest_build(app_id, version_string):
     return data[0] if data else None
 
 
+NOTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "metadata", "en-US", "release_notes.txt")
+
+
+def new_version(app_id, tested):
+    if not tested:
+        print(f"!!   no tested build for {VERSION}; nothing changed")
+        return None
+    if any(v["attributes"]["versionString"] == VERSION for v in versions(app_id)):
+        print(f"!!   version {VERSION} exists but can't be edited; nothing changed")
+        return None
+    previous = versions(app_id)[0]
+    version = call("POST", "/v1/appStoreVersions", {"data": {
+        "type": "appStoreVersions",
+        "attributes": {"platform": "IOS", "versionString": VERSION, "releaseType": "AFTER_APPROVAL"},
+        "relationships": {"app": rel("apps", app_id), "build": rel("builds", tested["id"])}}})["data"]
+    print(f"OK   version {VERSION} created with build {tested['attributes']['version']}")
+
+    notes = open(NOTES).read().strip()
+    for loc in call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")["data"]:
+        call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {
+            "type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": notes}}})
+        print(f"OK   what's new set for {loc['attributes']['locale']}")
+
+    # Review contact and notes: copy from the live version if they didn't
+    # come across. Values are never printed.
+    try:
+        has_detail = call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")["data"]
+    except APIError:
+        has_detail = None
+    if not has_detail:
+        try:
+            old = call("GET", f"/v1/appStoreVersions/{previous['id']}/appStoreReviewDetail")["data"]
+        except APIError:
+            old = None
+        if old:
+            keep = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail",
+                    "demoAccountRequired", "notes")
+            call("POST", "/v1/appStoreReviewDetails", {"data": {
+                "type": "appStoreReviewDetails",
+                "attributes": {k: old["attributes"][k] for k in keep if old["attributes"].get(k) is not None},
+                "relationships": {"appStoreVersion": rel("appStoreVersions", version["id"])}}})
+            print("OK   review contact copied from the live version")
+    return version
+
+
 def wait_for(predicate, what, seconds=240):
     deadline = time.time() + seconds
     while time.time() < deadline:
@@ -122,11 +167,13 @@ def main():
     wait_for(lambda: not any(s["attributes"]["state"] in ("WAITING_FOR_REVIEW", "CANCELING")
                              for s in submissions(app_id)), "the cancellation to finish")
 
-    # 2. The editable version, on the newest tested build.
+    # 2. The editable version, on the newest tested build. Once a version is
+    #    live, the next one is created for the tested build.
     version = next((v for v in versions(app_id) if version_state(v) in EDITABLE), None)
     if not version:
-        print("!!   no version can be edited; nothing changed")
-        return 1
+        version = new_version(app_id, tested)
+        if not version:
+            return 1
     if tested and version["attributes"]["versionString"] != VERSION:
         call("PATCH", f"/v1/appStoreVersions/{version['id']}", {"data": {
             "type": "appStoreVersions", "id": version["id"], "attributes": {"versionString": VERSION}}})
