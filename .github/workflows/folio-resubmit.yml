@@ -1,0 +1,51 @@
+name: App Store resubmit (Folio)
+
+# Cancels and resubmits Folio for review when Folio Pro (Yearly) was left
+# out of the first submission. Does nothing once Yearly is in review.
+# Run by hand only: it can cancel a submission that is waiting for review.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report where things stand
+        type: boolean
+        default: true
+
+jobs:
+  status:
+    name: Resubmit with both Pro products
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resubmit
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          "$RUNNER_TEMP/venv/bin/python" -I - <<'PY'
+          import base64, os, re, textwrap
+          raw = os.environ["ASC_API_KEY_P8"]
+          if "BEGIN" not in raw:
+              try:
+                  decoded = base64.b64decode("".join(raw.split())).decode()
+                  if "BEGIN PRIVATE KEY" in decoded:
+                      raw = decoded
+              except Exception:
+                  pass
+          body = "".join(re.sub(r"-----(BEGIN|END) PRIVATE KEY-----", "", raw).split())
+          pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(textwrap.wrap(body, 64)) + "\n-----END PRIVATE KEY-----\n"
+          path = os.environ["ASC_KEY_PATH"]
+          with open(path, "w") as handle:
+              handle.write(pem)
+          os.chmod(path, 0o600)
+          PY
+          export FOLIO_VERSION=$(grep -m1 -oE 'MARKETING_VERSION = [0-9]+\.[0-9]+\.[0-9]+' Folio/Folio.xcodeproj/project.pbxproj | awk '{print $3}')
+          "$RUNNER_TEMP/venv/bin/python" -I Folio/fastlane/asc_resubmit.py
