@@ -6,6 +6,11 @@ name: App Store resubmit (Folio)
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report where things stand
+        type: boolean
+        default: true
 
 jobs:
   status:
@@ -20,6 +25,7 @@ jobs:
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
