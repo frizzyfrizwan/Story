@@ -198,6 +198,7 @@ final class FormKindsTests: XCTestCase {
              nil, ["Signature", "Date"]),
             ("owner above a word Folio doesn't know", stacked(["OWNER", "Signature: \(s)", "Date: \(d)", "CONTRACTOR", "Signature: \(s)", "Date: \(d)"]), nil, []),
             ("the same the other way round", stacked(["CONTRACTOR", "Signature: \(s)", "Date: \(d)", "OWNER", "Signature: \(s)", "Date: \(d)"]), nil, []),
+            ("property owner and contractor", stacked(["PROPERTY OWNER", "Signature: \(s)", "Date: \(d)", "CONTRACTOR", "Signature: \(s)", "Date: \(d)"]), nil, []),
             ("the same, as the owner", stacked(["OWNER", "Signature: \(s)", "Date: \(d)", "CONTRACTOR", "Signature: \(s)", "Date: \(d)"]),
              .owner, ["Signature", "Date"]),
             ("captions under the lines", [
@@ -242,6 +243,8 @@ final class FormKindsTests: XCTestCase {
         ]
         let profile = SampleForm.profile(.english)
         func ordered(_ spots: [FormFieldSpot]) -> [FormFieldSpot] { FormRoles.rows(spots).flatMap { $0 } }
+        // iOS 17 reads "Title: ____ Signature" as one line of text, iOS 27 as two.
+        func on(_ items: [EditorViewModel.FillItem]) -> [String] { items.filter(\.isOn).map { $0.spot.label.replacingOccurrences(of: "Title ", with: "") } }
         for form in forms {
             for turned in [false, true] {
                 let name = "\(form.name)\(turned ? ", turned" : "")"
@@ -250,7 +253,7 @@ final class FormKindsTests: XCTestCase {
                 model.formParty = form.me
                 let spots = ordered(await model.detectFormFields())
                 let items = EditorViewModel.fillItems(for: spots, profile: profile, me: form.me)
-                XCTAssertEqual(items.filter(\.isOn).map(\.spot.label), form.on, "\(name)\n\(words(spots, FormRoles(spots: spots, me: form.me)))")
+                XCTAssertEqual(on(items), form.on, "\(name)\n\(words(spots, FormRoles(spots: spots, me: form.me)))")
                 if form.name.hasPrefix("landlord first") || form.name.hasPrefix("side by side, names") {
                     XCTAssertEqual(items.first { $0.spot.label == "Print name" }?.isOn, false, "\(name): that one goes with the landlord's line")
                 }
@@ -260,10 +263,10 @@ final class FormKindsTests: XCTestCase {
                 // left for later. What is open then is still the same people's.
                 let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
                 let short = try XCTUnwrap(SignaturePadView.renderTyped("JA")?.trimmedToOpaqueBounds())
-                let left = items.filter { $0.isOn && $0.spot.field == .signature }.map(\.spot.label)
+                let left = on(items.filter { $0.spot.field == .signature })
                 model.applyFill(items.filter { $0.spot.field != .signature }, signature: mark, initials: short)
                 let again = EditorViewModel.fillItems(for: ordered(await model.detectFormFields()), profile: profile, me: form.me)
-                XCTAssertEqual(again.filter(\.isOn).map(\.spot.label), left, "\(name), signing later")
+                XCTAssertEqual(on(again), left, "\(name), signing later")
                 // And when all of yours is done, nothing more is offered.
                 model.applyFill(again, signature: mark, initials: short)
                 let last = EditorViewModel.fillItems(for: await model.detectFormFields(), profile: profile, me: form.me)

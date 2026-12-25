@@ -3,7 +3,7 @@ Your first form is free.
 • Fill in, sign and save one real form. No trial and no payment details.
 • Answers sit neatly above the line, and the finished copy can be searched.
 • Folio knows when a line is already signed and stops asking.
-• When two people sign a form, the name and date beside the other signature start switched off.
+• When two people sign a form, Folio is better at telling whose line is whose.
 • If no blanks are found, typing and signing by hand are one tap away.
 • A purchase waiting for approval is remembered, and prices are clearer.
 • On iPad, a document open in two windows can no longer lose changes.

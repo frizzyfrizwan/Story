@@ -72,7 +72,7 @@ enum FormParty: String, CaseIterable, Identifiable, Codable {
         (.witness, ["witness", "witnessed by", "见证人", "见证方"]),
         (.guarantor, ["guarantor", "surety", "担保人", "保证人"]),
         (.notary, ["notary", "公证"]),
-        (.landlord, ["landlord", "lessor", "property manager", "property owner", "房东", "出租人", "出租方"]),
+        (.landlord, ["landlord", "lessor", "property manager", "房东", "出租人", "出租方"]),
         (.employer, ["employer", "company representative", "company rep", "hiring manager", "supervisor", "manager", "雇主", "用人单位", "主管"]),
         (.agent, ["agent", "authorized representative", "authorised representative", "authorized officer", "representative", "officer", "official", "broker",
                   "代理人", "委托人", "受托人"]),

@@ -112,8 +112,8 @@ struct EditorScreen: View {
             loadError = String(localized: "The file could not be read.")
             return
         }
-        // Another window may have been quicker.
-        guard isFree else { return }
+        // Another window may have been quicker, or this one closed already.
+        guard isFree, !Task.isCancelled else { return }
         let opened = EditorViewModel(record: record, document: document, library: library)
         library.openEditor(opened)
         model = opened
