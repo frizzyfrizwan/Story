@@ -180,10 +180,14 @@ struct SafetyScanner {
     private static func adding(_ printed: [RedactionCandidate], to found: [RedactionCandidate]) -> [RedactionCandidate] {
         var result = found
         for candidate in printed {
-            func overlaps(_ other: RedactionCandidate) -> Bool { other.bounds.insetBy(dx: 1, dy: 1).intersects(candidate.bounds) }
-            if result.contains(where: { $0.kind == candidate.kind && overlaps($0) }) { continue }
+            // Whole boxes only: what covers just a part of another finding
+            // must never replace it.
+            func covers(_ a: RedactionCandidate, _ b: RedactionCandidate) -> Bool {
+                b.rects.allSatisfy { part in a.rects.contains { $0.insetBy(dx: -2, dy: -2).contains(part) } }
+            }
+            if result.contains(where: { $0.kind == candidate.kind && covers($0, candidate) }) { continue }
             if candidate.kind == .cardNumber || candidate.kind == .idNumber || candidate.kind == .accountNumber {
-                result.removeAll { $0.kind != .custom && overlaps($0) }
+                result.removeAll { $0.kind != .custom && covers(candidate, $0) }
             }
             result.append(candidate)
         }

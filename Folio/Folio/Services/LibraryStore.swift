@@ -345,8 +345,12 @@ final class LibraryStore {
             twin.freeFormSource = record.freeFormID
             // Its original is the empty form too, not the answers.
             if record.hasOriginalBackup {
-                try? fileManager.removeItem(at: originalURL(for: twin.id))
-                try fileManager.copyItem(at: originalURL(for: id), to: originalURL(for: twin.id))
+                do {
+                    try fileManager.copyItem(at: originalURL(for: id), to: originalURL(for: twin.id))
+                } catch {
+                    delete(twin.id)
+                    throw error
+                }
                 twin.hasOriginalBackup = true
             }
             update(twin)

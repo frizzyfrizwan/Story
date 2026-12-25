@@ -77,19 +77,19 @@ struct FormRoles {
     private mutating func decide(_ page: [FormFieldSpot], isSigned: Set<UUID>, strangers: Set<String>) {
         for spot in page {
             var owner = owner(named: spot.party)
-            // "Contractor signature", and then "Contractor name" as well: a
-            // person Folio has no word for, but a person all the same.
             // The person said who they are, and this line says someone else.
             if owner == .mine, me != nil, spot.field.isMark, let party = spot.party, party != me { owner = .unsure }
+            // "Contractor signature", and then "Contractor name" as well: a
+            // person Folio has no word for, but a person all the same.
             if owner == .mine, spot.unknownSigner != nil || spot.namedParty == nil && spot.names(anyOf: strangers) { owner = .unsure }
             owners[spot.id] = owner
         }
         let lines = page.filter { $0.field == .signature }
 
         // A line without a name belongs to somebody else as soon as there is
-        // another one for you, or another one without a name.
+        // another one that is or could be yours, or another one without a name.
         let bare = lines.filter { $0.party == nil && $0.unknownSigner == nil }
-        if bare.count > 1 || lines.contains(where: { $0.party != nil && owners[$0.id] == .mine }) {
+        if bare.count > 1 || lines.contains(where: { $0.party != nil && owners[$0.id] != .someoneElse }) {
             lower(bare)
         }
 
@@ -185,22 +185,25 @@ private struct SignatureBlocks {
             // is asked for this before they sign: side by side, or in turn.
             let isSideBySide = top.count > 1 && alike.contains { $0.sharesRow(with: blank) }
             let isLast = !over.contains { $0.rect.midY < blank.rect.midY }
-            let isInTurn = rows.count > 1 && isLast && under.isEmpty && alike.contains { $0.rect.midY < top[0].rect.midY }
+            let isInTurn = isLast && under.isEmpty && alike.contains { other in
+                guard let next = rows.first(where: { $0[0].rect.midY < other.rect.midY }), next[0].id != top[0].id else { return false }
+                return Self.isSameStep(blank.rect.midY - top[0].rect.midY, other.rect.midY - next[0].rect.midY)
+            }
             return (isSideBySide || isInTurn ? [Self.column(of: blank, in: top)] : [], false)
         }
         let before = Self.column(of: blank, in: above)
         guard let below = rows.first(where: { $0[0].rect.midY < blank.rect.midY }) else { return ([before], false) }
         let after = Self.column(of: blank, in: below)
-        guard let first = over.map(\.rect.midY).min(), let last = under.map(\.rect.midY).max() else {
-            return (Self.choose(before, after, goesBefore: !under.isEmpty, goesAfter: !over.isEmpty), false)
-        }
-        // It is there before the first signature and after the last one. One
-        // of those is the form's own, and the other is as far from its
-        // signature as this one is.
-        let fitsBefore = abs((bottom[0].rect.midY - last) - (before.rect.midY - blank.rect.midY)) < 6
-        let fitsAfter = abs((first - top[0].rect.midY) - (blank.rect.midY - after.rect.midY)) < 6
+        // Asked after the last signature too, it follows each of them. Asked
+        // before the first one, it may also be a question of the form itself,
+        // so it has to be as far from its signature as this one is.
+        let first = over.map(\.rect.midY).min(), last = under.map(\.rect.midY).max()
+        let fitsAfter = first.map { Self.isSameStep($0 - top[0].rect.midY, blank.rect.midY - after.rect.midY) } ?? false
+        let fitsBefore = last.map { first == nil || Self.isSameStep(bottom[0].rect.midY - $0, before.rect.midY - blank.rect.midY) } ?? false
         return (Self.choose(before, after, goesBefore: fitsBefore && !fitsAfter, goesAfter: fitsAfter && !fitsBefore), false)
     }
+
+    private static func isSameStep(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 6 }
 
     private static func choose(_ before: FormFieldSpot?, _ after: FormFieldSpot?, goesBefore: Bool, goesAfter: Bool) -> [FormFieldSpot] {
         guard let before, let after else { return [before ?? after].compactMap { $0 } }
@@ -218,16 +221,13 @@ private extension FormFieldSpot {
     }
 
     func isSameQuestion(as other: FormFieldSpot) -> Bool {
-        guard field == other.field, datePart == other.datePart else { return false }
-        // Behind an answer on the same line, the label starts with that answer.
-        let own = label.lowercased(), others = other.label.lowercased()
-        return own == others || isAnswered && own.hasSuffix(others) || other.isAnswered && others.hasSuffix(own)
+        field == other.field && datePart == other.datePart && label.lowercased() == other.label.lowercased()
     }
 
     /// The person a line to sign names in a word Folio doesn't know.
     var unknownSigner: String? {
         guard field.isMark, namedParty == nil else { return nil }
-        return FormParty.unknownSigner(in: label, context: context, isFormField: widget != nil)
+        return FormParty.unknownSigner(in: ownWords ?? FormDetector.ownWords(in: label), context: context, isFormField: widget != nil)
     }
 
     func names(anyOf words: Set<String>) -> Bool {

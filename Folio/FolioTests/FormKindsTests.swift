@@ -196,6 +196,25 @@ final class FormKindsTests: XCTestCase {
             ("authorized", stacked(["Customer signature: \(s)", "Authorized signature: \(s)", "Date: \(d)"]), nil, ["Customer signature"]),
             ("a word above a line without a name", stacked(["Customer", "Signature: \(s)", "Date: \(d)", "Contractor", "Signature: \(s)", "Date: \(d)"]),
              nil, ["Signature", "Date"]),
+            ("owner above a word Folio doesn't know", stacked(["OWNER", "Signature: \(s)", "Date: \(d)", "CONTRACTOR", "Signature: \(s)", "Date: \(d)"]), nil, []),
+            ("the same the other way round", stacked(["CONTRACTOR", "Signature: \(s)", "Date: \(d)", "OWNER", "Signature: \(s)", "Date: \(d)"]), nil, []),
+            ("the same, as the owner", stacked(["OWNER", "Signature: \(s)", "Date: \(d)", "CONTRACTOR", "Signature: \(s)", "Date: \(d)"]),
+             .owner, ["Signature", "Date"]),
+            ("captions under the lines", [
+                line("______________________", 64, 140), line("______________________", 330, 140),
+                line("Signature (Owner)", 64, 158), line("Signature (Contractor)", 330, 158),
+            ], nil, []),
+            ("captions under the lines, tenant and landlord", [
+                line("______________________", 64, 140), line("______________________", 330, 140),
+                line("Signature (Landlord)", 64, 158), line("Signature (Tenant)", 330, 158),
+            ], nil, ["Signature"]),
+            ("your name on top, the landlord's between the signatures", stacked(["Full name: \(s)", "Email: \(s)", "Landlord signature: \(s)", "Name: \(s)", "Tenant signature: \(s)"]),
+             nil, ["Full name", "Email", "Tenant signature"]),
+            ("a date on top, the landlord's between the signatures", stacked(["Date: \(d)", "Full name: \(s)", "Email: \(s)", "Landlord signature: \(s)", "Date: \(d)", "Tenant signature: \(s)"]),
+             nil, ["Date", "Full name", "Email", "Tenant signature"]),
+            ("a title on the line you sign", stacked(["Full name: \(s)", "Title: __________ Signature: \(s) Date: \(d)"]), nil, ["Full name", "Signature", "Date"]),
+            ("volunteer", stacked(["Volunteer name: \(s)", "Volunteer phone: \(s)", "Volunteer signature: \(s)"]),
+             nil, ["Volunteer name", "Volunteer phone", "Volunteer signature"]),
             ("two applicants with initials", stacked(["Applicant signature: \(s)   Initials: ______", "Applicant signature: \(s)   Initials: ______"]),
              nil, ["Applicant signature", "Initials"]),
             ("tenant and landlord with initials", stacked(["Tenant signature: \(s)   Initials: ______", "Landlord signature: \(s)   Initials: ______"]),
@@ -232,9 +251,10 @@ final class FormKindsTests: XCTestCase {
                 let spots = ordered(await model.detectFormFields())
                 let items = EditorViewModel.fillItems(for: spots, profile: profile, me: form.me)
                 XCTAssertEqual(items.filter(\.isOn).map(\.spot.label), form.on, "\(name)\n\(words(spots, FormRoles(spots: spots, me: form.me)))")
-                if form.name.hasPrefix("landlord first") {
-                    XCTAssertEqual(items.first { $0.spot.label == "Print name" }?.isOn, false, "That one goes with the landlord's line")
+                if form.name.hasPrefix("landlord first") || form.name.hasPrefix("side by side, names") {
+                    XCTAssertEqual(items.first { $0.spot.label == "Print name" }?.isOn, false, "\(name): that one goes with the landlord's line")
                 }
+                if form.name == "side by side" { XCTAssertEqual(spots.count, 7, name) }
 
                 // Everything but the signature is added now, and the signing is
                 // left for later. What is open then is still the same people's.
@@ -256,11 +276,11 @@ final class FormKindsTests: XCTestCase {
         func signer(_ label: String) -> String? { FormParty.unknownSigner(in: label, context: label, isFormField: false) }
         for (label, word) in [
             ("Contractor signature", "contractor"), ("Authorized Signature", "authorized"), ("Provider's signature", "provider"),
-            ("Signature of contractor", "contractor"), ("Signature of the lender", "lender"), ("Teacher initials", "teacher"),
+            ("Signature of contractor", "contractor"), ("Signature of the lender", "lender"), ("Teacher initials", "teacher"), ("Signature (Contractor)", "contractor"),
             ("Contractor sign here", "contractor"), ("承包人签字", "承包人"), ("施工单位（签章）", "施工单位"),
         ] { XCTAssertEqual(signer(label), word, label) }
         for label in ["Signature", "Your signature", "X Signature", "Sign here", "Please sign here", "Full signature", "Electronic signature",
-                      "Signature and date", "1. Signature", "Your initials", "Initials", "本人签名", "签名", "声明人签字", "Signature of person signing"] {
+                      "Signature and date", "1. Signature", "Your initials", "Initials", "本人签名", "签名", "声明人签字", "Signature of person signing", "Signature (required)", "Driver signature"] {
             XCTAssertNil(signer(label), label)
         }
     }

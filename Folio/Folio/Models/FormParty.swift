@@ -111,16 +111,20 @@ enum FormParty: String, CaseIterable, Identifiable, Codable {
     /// Words next to "signature" that don't name a person, or that mean you.
     private static let plainWords: Set<String> = [
         "your", "my", "own", "self", "x", "signer", "signatory", "undersigned", "person", "individual", "user", "first",
+        "holder", "cardholder", "policyholder", "insured", "taxpayer", "claimant", "passenger", "driver", "donor", "volunteer",
+        "attendee", "declarant", "registrant",
         "full", "legal", "electronic", "digital", "handwritten", "original", "valid", "personal", "wet",
         "please", "sign", "signed", "signature", "initial", "initials", "here", "add", "provide", "type", "typed", "draw", "required",
         "name", "print", "printed", "date", "and", "or", "the", "a", "an", "this", "with", "in", "ink", "by", "of", "to", "be", "for",
         "form", "page", "field", "text", "undefined", "main", "section", "block", "box",
+        "agree", "agreed", "agreement", "consent", "authorization", "acknowledgement", "acknowledgment", "acknowledged",
+        "application", "release", "waiver", "terms", "if", "optional", "seal", "not", "must", "do",
     ]
 
     private static let wordBefore = try! NSRegularExpression(
         pattern: #"(?i)([\p{Latin}][\p{Latin}'’\-]*)\s+(?:e-?)?(?:signature|signed|sign here|initials?)(?![A-Za-z])"#)
     private static let wordAfter = try! NSRegularExpression(
-        pattern: #"(?i)(?:signature|signed|initials?)\s+(?:of|by|for|on behalf of)\s+(?:(?:the|an?|your)\s+)?([\p{Latin}][\p{Latin}'’\-]*)"#)
+        pattern: #"(?i)(?:signature|signed|initials?)\s*(?:\(|\s(?:of|by|for|on behalf of)\s)\s*(?:(?:the|an?|your)\s+)?([\p{Latin}][\p{Latin}'’\-]*)"#)
     private static let chineseBefore = try! NSRegularExpression(
         pattern: #"([\p{Han}]{1,8}(?:人|方|者|员|师|长|单位|公司|代表))\s*[（(]?\s*(?:签名|签字|签章|签署|盖章)"#)
     private static let chineseForYou = ["本人", "签名人", "签字人", "签署人", "声明人", "承诺人", "填写人", "填报人"]

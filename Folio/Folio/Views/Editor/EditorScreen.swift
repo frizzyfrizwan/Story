@@ -69,16 +69,22 @@ struct EditorScreen: View {
     private func takeOver() async {
         if let other = library.editors[documentID] {
             isTakingOver = true
-            let isSaved = await other.handOver()
-            isTakingOver = false
-            couldNotTakeOver = !isSaved
-            guard isSaved else { return }
+            defer { isTakingOver = false }
+            couldNotTakeOver = !(await other.handOver())
+            guard !couldNotTakeOver else { return }
+            // It keeps its place until this window has the document, or the
+            // other one would open it again in between.
             other.retire()
+            model = nil
+            await load()
             library.closeEditor(other)
+        } else {
+            model = nil
+            await load()
         }
-        model = nil
-        await load()
     }
+
+    private var isFree: Bool { library.editors[documentID]?.isRetired ?? true }
 
     private func load() async {
         if let model, !model.isRetired {
@@ -92,7 +98,7 @@ struct EditorScreen: View {
             library.closeEditor(model)
         }
         model = nil
-        guard library.editors[documentID] == nil else { return }
+        guard isFree else { return }
         loadError = nil
         guard let record = library.document(id: documentID) else {
             loadError = String(localized: "That document is no longer in your library.")
@@ -106,6 +112,8 @@ struct EditorScreen: View {
             loadError = String(localized: "The file could not be read.")
             return
         }
+        // Another window may have been quicker.
+        guard isFree else { return }
         let opened = EditorViewModel(record: record, document: document, library: library)
         library.openEditor(opened)
         model = opened

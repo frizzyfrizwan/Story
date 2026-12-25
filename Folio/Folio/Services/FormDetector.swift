@@ -30,6 +30,9 @@ struct FormFieldSpot: Identifiable {
     /// aren't offered again, but they still say how it is laid out and how
     /// many people sign it.
     var settled: [FormFieldSpot] = []
+    /// The label without what stands before another blank on the same line:
+    /// "Signature" in "Title: ____ Signature: ____".
+    var ownWords: String?
 
     /// Whose line this is, as far as the form says. The words naming the
     /// field itself don't count: "Employer:" asks for your employer, while
@@ -46,7 +49,7 @@ struct FormFieldSpot: Identifiable {
         FormFieldSpot(
             pageIndex: pageIndex, field: field, label: label, rect: rect, widget: widget,
             context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy, isMeasured: isMeasured,
-            isAnswered: isAnswered, settled: settled
+            isAnswered: isAnswered, settled: settled, ownWords: ownWords
         )
     }
 
@@ -411,13 +414,14 @@ enum FormDetector {
         for spot in spots {
             let field = (spot.field == .address && hasSplitAddress) ? .street : spot.field
             let duplicate = kept.contains { other in
-                other.field == field && other.datePart == spot.datePart
+                other.field == field && other.datePart == spot.datePart && other.isAnswered == spot.isAnswered
                     && other.rect.insetBy(dx: -12, dy: -12).intersects(spot.rect)
             }
             guard !duplicate else { continue }
             kept.append(FormFieldSpot(
                 pageIndex: spot.pageIndex, field: field, label: spot.label, rect: spot.rect,
-                widget: spot.widget, context: spot.context, datePart: spot.datePart, isMeasured: spot.isMeasured, isAnswered: spot.isAnswered
+                widget: spot.widget, context: spot.context, datePart: spot.datePart, isMeasured: spot.isMeasured, isAnswered: spot.isAnswered,
+                ownWords: spot.ownWords
             ))
         }
         return kept
@@ -477,6 +481,27 @@ enum FormDetector {
         var consumedRuns = Set<String>()
         var consumedLabels = Set<String>()
 
+        // Every label on the page with where it sits, for the passes
+        // below. They go by position, not by line, because PDFKit sometimes
+        // merges a rule and the label under it into one line of text.
+        struct PlacedLabel {
+            let line: Int
+            let index: Int
+            let matches: [LabelMatch]
+            let rect: CGRect
+            var key: String { "\(line):\(matches[index].range.location)" }
+            var match: LabelMatch { matches[index] }
+        }
+        var placed: [PlacedLabel] = []
+        for (lineIndex, line) in lines.enumerated() {
+            let matches = labelMatches(in: line.text)
+            for i in matches.indices {
+                let rect = line.boundsOfRange(matches[i].range)
+                guard !rect.isNull, rect.width > 0 else { continue }
+                placed.append(PlacedLabel(line: lineIndex, index: i, matches: matches, rect: rect))
+            }
+        }
+
         // 1. "Label: ____" and "Label:" with the blank to its right.
         for (lineIndex, line) in lines.enumerated() {
             let ns = line.text as NSString
@@ -519,7 +544,8 @@ enum FormDetector {
                 let labelRect = line.boundsOfRange(match.range)
                 guard !labelRect.isNull, labelRect.width > 0 else { continue }
                 let labelStart = i > 0 ? NSMaxRange(matches[i - 1].range) : 0
-                let label = displayLabel(ns.substring(with: NSRange(location: labelStart, length: NSMaxRange(match.range) - labelStart)))
+                let printed = ns.substring(with: NSRange(location: labelStart, length: NSMaxRange(match.range) - labelStart))
+                let label = displayLabel(printed)
 
                 var rect: CGRect
                 var isMeasured = false
@@ -538,7 +564,11 @@ enum FormDetector {
                         let colonRect = line.boundsOfRange(NSRange(location: tailStart + offset, length: 1))
                         if !colonRect.isNull, colonRect.width > 0 { startRect = colonRect }
                     }
-                    let nextRect = i + 1 < matches.count ? line.boundsOfRange(matches[i + 1].range) : nil
+                    // Two people side by side: the next label on the row may
+                    // be in another line of the text.
+                    let nextRect = placed.map(\.rect)
+                        .filter { $0.minX > labelRect.maxX && min($0.maxY, labelRect.maxY) - max($0.minY, labelRect.minY) > labelRect.height * 0.5 }
+                        .min { $0.minX < $1.minX }
                     rect = blankToRight(of: startRect, nextLabel: nextRect, pageBounds: pageBounds)
                     // A blank is empty space. If other text starts right there,
                     // this is a word in a title or sentence, such as 签署 in
@@ -563,28 +593,7 @@ enum FormDetector {
                 rect.size.height = max(rect.height, labelRect.height)
                 consumedLabels.insert("\(lineIndex):\(match.range.location)")
                 // Each "Label:" on a line is its own question, so the label is the context.
-                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: label, isMeasured: isMeasured))
-            }
-        }
-
-        // Every label on the page with where it sits, for the two passes
-        // below. They go by position, not by line, because PDFKit sometimes
-        // merges a rule and the label under it into one line of text.
-        struct PlacedLabel {
-            let line: Int
-            let index: Int
-            let matches: [LabelMatch]
-            let rect: CGRect
-            var key: String { "\(line):\(matches[index].range.location)" }
-            var match: LabelMatch { matches[index] }
-        }
-        var placed: [PlacedLabel] = []
-        for (lineIndex, line) in lines.enumerated() {
-            let matches = labelMatches(in: line.text)
-            for i in matches.indices {
-                let rect = line.boundsOfRange(matches[i].range)
-                guard !rect.isNull, rect.width > 0 else { continue }
-                placed.append(PlacedLabel(line: lineIndex, index: i, matches: matches, rect: rect))
+                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: label, isMeasured: isMeasured, ownWords: ownWords(in: printed)))
             }
         }
 
@@ -606,17 +615,18 @@ enum FormDetector {
                 else { continue }
                 consumedRuns.insert("\(lineIndex):\(run.range.location)")
                 consumedLabels.insert(chosen.key)
-                let labelText = lines[chosen.line].text
+                let labelText = segment(lines[chosen.line].text, matches: chosen.matches, index: chosen.index)
                 var rect = runRect
                 rect.size.height = max(runRect.height, chosen.rect.height)
                 spots.append(FormFieldSpot(
                     pageIndex: pageIndex,
                     field: chosen.match.field,
-                    label: segmentLabel(labelText, matches: chosen.matches, index: chosen.index),
+                    label: displayLabel(labelText.label),
                     rect: rect,
                     widget: nil,
-                    context: labelText,
-                    isMeasured: true
+                    context: labelText.label + labelText.rest,
+                    isMeasured: true,
+                    ownWords: ownWords(in: labelText.label)
                 ))
             }
         }
@@ -658,10 +668,13 @@ enum FormDetector {
                 guard tail.trimmed.hasPrefix(":") || tail.trimmed.hasPrefix("_"), !isBlankTail(tail) else { return nil }
                 let labelRect = line.boundsOfRange(matches[i].range)
                 guard !labelRect.isNull, labelRect.width > 0 else { return nil }
-                let label = segmentLabel(line.text, matches: matches, index: i)
+                let words = segment(line.text, matches: matches, index: i).label
+                // "Name: Jane Appleseed Date: …": Jane isn't part of the label.
+                let isBehindAnswer = i > 0 && words.trimmed.hasPrefix(":") && !words.contains("_")
+                let label = isBehindAnswer ? displayLabel(ns.substring(with: matches[i].range)) : displayLabel(ownWords(in: words))
                 return FormFieldSpot(
                     pageIndex: pageIndex, field: matches[i].field, label: label,
-                    rect: blankToRight(of: labelRect, nextLabel: nil, pageBounds: pageBounds), widget: nil, context: label, isAnswered: true
+                    rect: blankToRight(of: labelRect, nextLabel: nil, pageBounds: pageBounds), widget: nil, context: words, isAnswered: true
                 )
             }
         }
@@ -778,9 +791,29 @@ enum FormDetector {
     /// The words belonging to one label on a line of several:
     /// "Tenant Signature   Date" → "Tenant Signature" and "Date".
     private static func segmentLabel(_ text: String, matches: [LabelMatch], index: Int) -> String {
-        let start = index > 0 ? NSMaxRange(matches[index - 1].range) : 0
-        let end = NSMaxRange(matches[index].range)
-        return displayLabel((text as NSString).substring(with: NSRange(location: start, length: end - start)))
+        displayLabel(segment(text, matches: matches, index: index).label)
+    }
+
+    /// The same words as printed, and what still belongs to them behind:
+    /// "Signature (Owner)   Signature (Contractor)", "Signature of tenant".
+    private static func segment(_ text: String, matches: [LabelMatch], index: Int) -> (label: String, rest: String) {
+        let ns = text as NSString
+        func rest(of i: Int) -> NSRange {
+            let start = NSMaxRange(matches[i].range), end = i + 1 < matches.count ? matches[i + 1].range.location : ns.length
+            let between = NSRange(location: start, length: max(0, end - start))
+            // Behind the last label everything is its own.
+            if i + 1 == matches.count { return between }
+            let found = ns.range(of: #"^\s*(?:[(（][^)）]*[)）]|(?i:of|by|for)\s+(?i:the\s+)?[\p{L}'’\-]+)"#, options: .regularExpression, range: between)
+            return found.location == NSNotFound ? NSRange(location: start, length: 0) : found
+        }
+        let start = index > 0 ? NSMaxRange(rest(of: index - 1)) : 0
+        return (ns.substring(with: NSRange(location: start, length: NSMaxRange(matches[index].range) - start)), ns.substring(with: rest(of: index)))
+    }
+
+    /// What is left of a label after the last blank or colon in it.
+    static func ownWords(in printed: String) -> String {
+        let text = printed.trimmingCharacters(in: CharacterSet(charactersIn: ":：_").union(.whitespacesAndNewlines))
+        return text.split(whereSeparator: { ":：_".contains($0) }).last.map { String($0).trimmed } ?? text
     }
 
     private static func displayLabel(_ raw: String) -> String {
