@@ -56,7 +56,7 @@ let shots: [Shot] = [
     Shot(name: "5-copy", title: say("Save a\nfinished copy", "保存完成的副本"),
          note: say("Your original isn’t changed.", "原文件不会改变。"), panels: [
         Panel(file: "store-5-copy", crop: isPad ? area(0.222, 0.642, 0.556, 0.056) : area(0, 0.812, 1, 0.082)),
-        Panel(file: "store-5-reopened", crop: isPad ? area(0.25, 0.125, 0.61, 0.49) : area(0.08, 0.27, 0.82, 0.325),
+        Panel(file: "store-5-reopened", crop: isPad ? area(0.25, 0.224, 0.61, 0.391) : area(0.08, 0.27, 0.82, 0.325),
               tag: say("The saved copy, opened in another app", "用另一个 App 打开保存的副本")),
     ]),
 ]
