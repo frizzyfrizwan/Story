@@ -6,7 +6,7 @@ For `site/index.html` once 1.0.2 is live. Until then the page describes 1.0.1.
 Yes. You can fill in, sign and save one real form with Fill it for me, without a trial or payment details. You can keep working on that form afterwards. The practice form is always free. Pro covers Fill it for me on every form after that.
 
 **When does the free form count as used?**
-When a finished copy has been saved or sent. Opening a form, looking at the suggestions, or changing your mind on the save screen doesn't use it.
+When a finished copy has been saved or sent. Opening a form, looking at the suggestions, or changing your mind on the save screen doesn't use it. If a form turns out to be the wrong one, you can switch the offer to another form once. The first one keeps its answers.
 
 **I deleted Folio and installed it again. Do I get my documents back?**
 No. Folio has no servers, so documents live only on your device. Save anything you want to keep to Files first. A Pro purchase comes back with Restore purchases.

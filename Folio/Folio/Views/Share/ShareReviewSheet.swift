@@ -8,6 +8,7 @@ struct ShareReviewSheet: View {
     /// Called after the file was handed over, once the sheet has closed.
     var onSent: () -> Void = {}
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(StoreService.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(FirstFormOffer.self) private var offer
@@ -242,6 +243,7 @@ struct ShareReviewSheet: View {
                 .accessibilityIdentifier("makeCopy")
             }
             .padding(16)
+            .barSized()
             .background(.bar)
         }
     }
@@ -330,12 +332,15 @@ struct ShareReviewSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .barSized()
             FilePreview(url: file.url)
                 .accessibilityLabel("Preview of the copy")
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
-                HStack(spacing: 12) {
+                let sideBySide = !typeSize.isAccessibilitySize
+                (sideBySide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))) {
                     Button {
                         showShare = true
                     } label: {
@@ -350,10 +355,15 @@ struct ShareReviewSheet: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                Button("Change something") { model.change() }
-                    .font(.subheadline)
+                Button { model.change() } label: {
+                    Text("Change something")
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
             }
             .padding(16)
+            .barSized()
             .background(.bar)
         }
     }

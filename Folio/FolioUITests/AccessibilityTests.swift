@@ -79,9 +79,11 @@ final class AccessibilityTests: XCTestCase {
     }
 
     /// The order VoiceOver reads the two screens where a decision is made.
-    func testReadingOrder() {
-        func order(_ app: XCUIApplication) -> [String] {
-            app.descendants(matching: .any).allElementsBoundByAccessibilityElement.map { $0.identifier.isEmpty ? $0.label : $0.identifier }.filter { !$0.isEmpty }
+    func testReadingOrder() throws {
+        // Children come in the order they are read, so walk the tree.
+        func order(_ element: XCUIElementSnapshot) -> [String] {
+            let name = element.identifier.isEmpty ? element.label : element.identifier
+            return (name.isEmpty ? [] : [name]) + element.children.flatMap(order)
         }
         func check(_ expected: [String], in found: [String], _ screen: String) {
             let places = expected.map { name in found.firstIndex { $0.hasPrefix(name) } }
@@ -90,13 +92,13 @@ final class AccessibilityTests: XCTestCase {
         }
         let app = launch(["-demo", "-demo-paywall"])
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 20))
-        let paywall = order(app)
+        let paywall = order(try app.snapshot())
         print("AUDIT order paywall \(paywall)")
         check(["plan.yearly", "plan.lifetime", "paywallBuy", "paywallContinueFree"], in: paywall, "paywall")
         app.terminate()
         let form = launch(["-demo-open", "fill"])
         XCTAssertTrue(form.buttons["fillApply"].waitForExistence(timeout: 30))
-        let fill = order(form)
+        let fill = order(try form.snapshot())
         print("AUDIT order fill \(fill)")
         check(["Full name", "Email", "Phone", "fillApply"], in: fill, "fill")
     }

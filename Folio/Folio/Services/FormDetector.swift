@@ -260,13 +260,19 @@ enum FormDetector {
             ruled = rules.flatMap(\.pieces)
             let texts = lines.map { shown($0.rect) }
             var taken = Set<Int>()
+            let heights = found.filter { $0.widget == nil }.map { shown($0.rect).height }.sorted()
+            let usual = heights.isEmpty ? 0 : heights[heights.count / 2]
             found = found.map { spot in
                 guard spot.widget == nil, !(spot.isMeasured && page.hasText) else { return spot }
                 var placed = spot
                 var estimate = shown(spot.rect)
-                // Vision's box hugs the letters. Print in the file comes with
-                // the room above and below that a line of text has.
-                if !page.hasText { estimate = estimate.insetBy(dx: 0, dy: -estimate.height * 0.12) }
+                // Vision's box hugs the letters, and how tightly changes from
+                // word to word. Give them one height, with the room above and
+                // below that a line of text in a file has.
+                if !page.hasText {
+                    let height = abs(estimate.height - usual) < usual * 0.35 ? usual : estimate.height
+                    estimate = estimate.insetBy(dx: 0, dy: (estimate.height - height * 1.24) / 2)
+                }
                 let rect = seat(estimate, on: rules, taken: &taken, texts: texts)
                 placed.rect = geometry == nil ? display.pageRect(rect) : rect
                 return placed

@@ -88,6 +88,7 @@ struct AskFolioSheet: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(request.trimmed.isEmpty || isPlanning)
                 .padding(16)
+                .barSized()
                 .background(.bar)
             }
             .onAppear { isFocused = true }

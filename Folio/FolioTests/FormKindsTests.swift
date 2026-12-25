@@ -168,6 +168,7 @@ final class FormKindsTests: XCTestCase {
             // The paper lies slightly turned, which moves its edges by up to 2.
             XCTAssertEqual(FormFiller.baseline(in: spot.rect), FormFiller.baseline(in: truth.rect), accuracy: 3.5, spot.label)
         }
+        XCTAssertEqual(Set(spots.map { ($0.rect.height * 10).rounded() }).count, 1, "Answers on one page are the same size")
         for (i, a) in spots.enumerated() {
             for b in spots.dropFirst(i + 1) { XCTAssertFalse(a.rect.insetBy(dx: 1, dy: 0).intersects(b.rect), "\(a.label) runs into \(b.label)") }
         }

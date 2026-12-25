@@ -46,6 +46,14 @@ extension View {
     }
 }
 
+extension View {
+    /// For bars that stay on screen. Their text stops growing at a size that
+    /// leaves room for what they are about.
+    func barSized() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
 /// A capsule "Pro" badge.
 struct ProBadge: View {
     var body: some View {

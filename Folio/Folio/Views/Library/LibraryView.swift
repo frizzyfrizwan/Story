@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// The home screen: the four jobs people come with, forms left half done,
 /// then every document, newest first.
 struct LibraryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(LibraryStore.self) private var library
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
@@ -44,8 +45,13 @@ struct LibraryView: View {
         let isScan: Bool
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
-    private let actionColumns = [GridItem(.adaptive(minimum: 158), spacing: 12)]
+    // One column for the largest text, where two would split words.
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
+    }
+    private var actionColumns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 158), spacing: 12)]
+    }
 
     private var unfinished: [DocumentRecord] {
         library.documents
@@ -268,7 +274,7 @@ struct LibraryView: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.title2)
+                    .font(.system(size: 22))
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 40, height: 40)
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))

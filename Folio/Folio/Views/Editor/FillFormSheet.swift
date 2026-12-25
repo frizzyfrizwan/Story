@@ -212,6 +212,7 @@ struct FillFormSheet: View {
                 .multilineTextAlignment(.center)
         }
         .padding(16)
+        .barSized()
         .background(.bar)
     }
 
@@ -279,6 +280,7 @@ struct FillFormSheet: View {
                             Text(party.title).tag(Optional(party))
                         }
                     }
+                    .barSized()
                 } footer: {
                     Text(roles.needsChoice
                          ? "This form has lines for more than one person. Say which you are, and Folio keeps to your lines."
@@ -543,7 +545,9 @@ struct FillPagePreview: View {
     private func overlay(_ index: Int, scale: CGFloat, pageSize: CGSize) -> some View {
         let item = items[index]
         let rect = item.spot.rect
-        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale, width: max(rect.width * scale, 24), height: max(rect.height * scale, 14))
+        // Small blanks get a taller box, growing up from the line.
+        let extra = max(0, 14 - rect.height * scale)
+        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale - extra, width: max(rect.width * scale, 24), height: rect.height * scale + extra)
         let color: Color = item.isOn ? .accentColor : (item.owner == .mine ? .orange : .gray)
         Button {
             editing = item.id
@@ -558,7 +562,7 @@ struct FillPagePreview: View {
                         let mark = FormFiller.markRect(for: image, in: rect, isInitials: item.spot.field == .initials, pageBounds: CGRect(origin: .zero, size: pageSize))
                         Image(uiImage: image).resizable()
                             .frame(width: mark.width * scale, height: mark.height * scale)
-                            .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale)
+                            .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale + extra)
                     } else {
                         let font = FormFiller.font(for: item.value, in: rect)
                         Text(item.value)
@@ -566,7 +570,7 @@ struct FillPagePreview: View {
                             .foregroundStyle(Color(uiColor: FormFiller.inkColor))
                             .lineLimit(1)
                             .fixedSize()
-                            .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale)
+                            .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale + extra)
                     }
                 }
             }

@@ -130,6 +130,7 @@ struct SmartRedactSheet: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(selectedCount == 0 || isScanning)
                 .padding(16)
+                .barSized()
                 .background(.bar)
             }
             .task(id: customTerms) { await scan() }

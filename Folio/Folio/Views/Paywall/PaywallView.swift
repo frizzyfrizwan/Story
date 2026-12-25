@@ -330,7 +330,10 @@ struct PaywallView: View {
                 } label: {
                     HStack(spacing: 8) {
                         if store.isPurchasing { ProgressView().tint(.white) }
-                        Text(store.hasPendingPurchase ? String(localized: "Waiting for approval") : callToAction(plan)).fontWeight(.semibold)
+                        Text(store.hasPendingPurchase ? String(localized: "Waiting for approval") : callToAction(plan))
+                            .fontWeight(.semibold)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
@@ -361,6 +364,7 @@ struct PaywallView: View {
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 8)
+        .barSized()
         .background(.bar)
     }
 
