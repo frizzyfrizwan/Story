@@ -655,10 +655,11 @@ enum FormDetector {
             start = box.maxX + 1
         }
         // The month and the day have little room and are written small. Four
-        // digits in twice that room, next to 年, come out the same size.
-        let room = min(spots[1].rect.width, spots[2].rect.width)
-        if room < 20, spots[0].rect.width > room * 2 {
-            spots[0].rect = CGRect(x: spots[0].rect.maxX - room * 2, y: spots[0].rect.minY, width: room * 2, height: spots[0].rect.height)
+        // digits in twice that room come out the same size. They stand next
+        // to 年, two points clear of it.
+        let year = spots[0].rect, width = min(spots[1].rect.width, spots[2].rect.width) * 2 - 1
+        if width < 40, year.width > width + 2 {
+            spots[0].rect = CGRect(x: year.maxX - width - 2, y: year.minY, width: width, height: year.height)
         }
         return spots
     }

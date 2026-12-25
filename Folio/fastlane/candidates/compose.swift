@@ -16,6 +16,9 @@ let canvas = isPad ? CGSize(width: 2064, height: 2752) : CGSize(width: 1320, hei
 struct Panel {
     var file: String
     var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// Another capture of the same page. The crop moves up or down until it
+    /// starts at the same line there.
+    var likeIn: String?
     var tag: String?
 }
 struct Shot {
@@ -34,7 +37,7 @@ let page = isPad ? area(0.084, 0.342, 0.797, 0.415) : area(0.08, 0.338, 0.805, 0
 let shots: [Shot] = [
     Shot(name: "1-fill", title: say("Fill the blanks\nin your form", "填好表格里的空白处"), note: nil, panels: [
         Panel(file: "store-1-before", crop: page, tag: say("Before", "填写前")),
-        Panel(file: "store-1-after", crop: page, tag: say("After", "填写后")),
+        Panel(file: "store-1-after", crop: page, likeIn: "store-1-before", tag: say("After", "填写后")),
     ]),
     Shot(name: "2-sign", title: say("Sign on\nthe right line", "签在正确的位置"),
          note: say("The landlord’s line is left for the landlord.", "房东的签名处留给房东本人。"), panels: [
@@ -77,6 +80,44 @@ func draw(_ text: NSAttributedString, top: CGFloat, width: CGFloat) -> CGFloat {
     return top + height
 }
 
+func capture(_ name: String) -> CGImage {
+    let file = source.appendingPathComponent(name + ".png")
+    guard let image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("Missing \(file.path)") }
+    return image
+}
+
+func cut(_ image: CGImage, _ crop: CGRect) -> CGImage {
+    let full = CGSize(width: image.width, height: image.height)
+    return image.cropping(to: CGRect(x: crop.minX * full.width, y: crop.minY * full.height,
+                                     width: crop.width * full.width, height: crop.height * full.height).integral)!
+}
+
+/// How dark each row of an image is, from the top.
+func rows(_ image: CGImage) -> [Int] {
+    let width = 48
+    var bytes = [UInt8](repeating: 255, count: width * image.height)
+    bytes.withUnsafeMutableBytes { buffer in
+        let context = CGContext(data: buffer.baseAddress, width: width, height: image.height, bitsPerComponent: 8, bytesPerRow: width,
+                                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: image.height))
+    }
+    return (0..<image.height).map { row in bytes[row * width..<(row + 1) * width].reduce(0) { $0 + 255 - Int($1) } }
+}
+
+/// The summary bar above the page can close once every blank is filled, and
+/// the page then stands higher than it did before.
+func aligned(_ crop: CGRect, in image: CGImage, with other: CGImage) -> CGRect {
+    let part = CGRect(x: crop.minX, y: 0, width: crop.width, height: 1)
+    let mine = rows(cut(image, part)), theirs = rows(cut(other, part))
+    let start = Int(crop.minY * CGFloat(theirs.count)), length = Int(crop.height * 0.3 * CGFloat(theirs.count))
+    let shift = (-start / 3...20).min { a, b in
+        func difference(_ shift: Int) -> Int { (0..<length).reduce(0) { $0 + abs(mine[start + shift + $1] - theirs[start + $1]) } }
+        return difference(a) < difference(b)
+    } ?? 0
+    return crop.offsetBy(dx: 0, dy: CGFloat(shift) / CGFloat(mine.count))
+}
+
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 for shot in shots {
     // No alpha channel: App Store Connect refuses one.
@@ -95,11 +136,8 @@ for shot in shots {
 
     let side = 70 * unit, gap = (isPad ? 40 : 54) * unit
     let cuts = shot.panels.map { panel in
-        let file = source.appendingPathComponent(panel.file + ".png")
-        guard let image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("Missing \(file.path)") }
-        let full = CGSize(width: image.width, height: image.height)
-        return image.cropping(to: CGRect(x: panel.crop.minX * full.width, y: panel.crop.minY * full.height,
-                                         width: panel.crop.width * full.width, height: panel.crop.height * full.height).integral)!
+        let image = capture(panel.file)
+        return cut(image, panel.likeIn.map { aligned(panel.crop, in: image, with: capture($0)) } ?? panel.crop)
     }
     let tags = shot.panels.map { $0.tag == nil ? 0 : 66 * unit }
     let room = canvas.height - top - 70 * unit - gap * CGFloat(cuts.count - 1) - tags.reduce(0, +)
