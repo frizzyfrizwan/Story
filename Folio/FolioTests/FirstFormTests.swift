@@ -240,6 +240,27 @@ final class FirstFormTests: XCTestCase {
         _ = try await sendCopy(first.shareSource(), offer: offer)
         XCTAssertFalse(offer.isHeldTwice)
         XCTAssertEqual(offer.access(to: third.record), .usedUp)
+        // Sending a corrected copy of the same form stays free, from either.
+        XCTAssertEqual(offer.access(to: twin), .mine)
+        XCTAssertEqual(self.offer().access(to: again), .mine)
+    }
+
+    /// "Restore original" on a duplicate brings back the empty form. If it
+    /// brought back the answers, they would no longer count as free ones.
+    func testADuplicateRestoresToTheEmptyForm() async throws {
+        let first = try await makeForm("First")
+        let blank = try XCTUnwrap(first.document.page(at: 0)?.annotations.count)
+        let offer = offer()
+        try await fill(first)
+        await first.saveNow()
+        let twin = try await library.duplicate(first.record.id)
+        defer { library.delete(twin.id) }
+        XCTAssertGreaterThan(PDFDocument(url: library.fileURL(for: twin.id))?.page(at: 0)?.annotations.count ?? 0, blank)
+        XCTAssertTrue(twin.hasOriginalBackup)
+        let restored = try await library.revertToOriginal(twin.id)
+        XCTAssertEqual(restored.page(at: 0)?.annotations.count, blank)
+        XCTAssertEqual(library.document(id: twin.id)?.holdsFreeAnswers, false)
+        XCTAssertEqual(offer.access(to: first.record), .mine)
     }
 
     // MARK: Edits, restarts, upgrades
@@ -425,6 +446,12 @@ final class SafeSavingTests: XCTestCase {
         first.insertBlankPage(after: 0)
         await first.saveEverything()
         XCTAssertEqual(PDFDocument(url: library.fileURL(for: record.id))?.pageCount, 4)
+        // Nor after the second window is done with it.
+        first.retire()
+        library.closeEditor(second)
+        first.insertBlankPage(after: 0)
+        await first.saveEverything()
+        XCTAssertEqual(PDFDocument(url: library.fileURL(for: record.id))?.pageCount, 4, "What was open there is out of date")
     }
 
     /// Reading text or adding pages takes a while. Another window waits for it.

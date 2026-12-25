@@ -88,7 +88,7 @@ final class FirstFormOffer {
         if let finishedID {
             // Pages added after it was finished would be another form.
             let grew = record.pageCount > defaults.integer(forKey: Self.finishedPagesKey)
-            return finishedID == record.id && !grew ? .mine : .usedUp
+            return finishedID == record.freeFormID && !grew ? .mine : .usedUp
         }
         if record.holdsFreeAnswers || library.document(id: record.id)?.holdsFreeAnswers == true { return .mine }
         let others = started
@@ -105,8 +105,10 @@ final class FirstFormOffer {
     /// answers in it, or one made by a Pro owner, doesn't count.
     func noteFinished(_ documentID: UUID?, hasFreeAnswers: Bool, isPro: Bool) {
         guard hasFreeAnswers, !isPro, finishedID == nil, let documentID else { return }
-        finishedID = documentID
-        defaults.set(documentID.uuidString, forKey: Self.finishedKey)
+        // A duplicate and the form it was made from are one form.
+        let form = library.document(id: documentID)?.freeFormID ?? documentID
+        finishedID = form
+        defaults.set(form.uuidString, forKey: Self.finishedKey)
         defaults.set(library.document(id: documentID)?.pageCount ?? 0, forKey: Self.finishedPagesKey)
     }
 }

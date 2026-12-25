@@ -216,7 +216,7 @@ final class FirstFormUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
         app.buttons["Fill it for me"].tap()
         XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["fillOffer"].label.contains("Restore the original of one of them"))
+        XCTAssertTrue(app.staticTexts["fillOffer"].label.contains("Restore the original of one"))
         snapshot("29-free-form-on-two", app)
         app.buttons["fillApply"].tap()
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))

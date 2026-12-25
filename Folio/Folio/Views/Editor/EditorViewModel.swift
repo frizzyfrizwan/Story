@@ -102,6 +102,9 @@ final class EditorViewModel {
     /// Notes are lifted off a page for a moment while it is redrawn. Saving
     /// then would write the document without them.
     private var isRedrawing = false
+    /// Another window has the document now, so nothing here is written again.
+    private(set) var isRetired = false
+    private var couldNotSave = false
 
     /// Pages holding answers from the free first form. The marks sit on the
     /// pages themselves, so moving, turning or redrawing one keeps its mark.
@@ -1338,7 +1341,7 @@ final class EditorViewModel {
         guard hasUnsavedChanges, !isSaving else { return }
         // Another window has this document now. Work that was still running
         // here must not be written over what was done there.
-        guard library.editors[record.id].map({ $0 === self }) ?? true else {
+        guard !isRetired, library.editors[record.id].map({ $0 === self }) ?? true else {
             hasUnsavedChanges = false
             return
         }
@@ -1350,8 +1353,10 @@ final class EditorViewModel {
         hasUnsavedChanges = false
         do {
             record = try await library.persist(document, for: record.id)
+            couldNotSave = false
         } catch {
             isSaving = false
+            couldNotSave = true
             hasUnsavedChanges = true
             toast = .error(String(localized: "Couldn't save: \(error.localizedDescription)"))
             return
@@ -1363,20 +1368,28 @@ final class EditorViewModel {
 
     /// Waits until nothing is left to write.
     func saveEverything() async {
-        for _ in 0..<100 where hasUnsavedChanges || isSaving {
-            await saveNow()
+        var failures = 0
+        while hasUnsavedChanges || isSaving, failures < 3, !Task.isCancelled {
             // A save under way always ends, however large the file.
-            while isSaving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
-            if hasUnsavedChanges { try? await Task.sleep(for: .milliseconds(50)) }
+            if !isSaving, !isRedrawing {
+                await saveNow()
+                if couldNotSave { failures += 1 }
+            }
+            if hasUnsavedChanges || isSaving { try? await Task.sleep(for: .milliseconds(50)) }
         }
     }
 
-    /// Lets another window take over: finishes what is under way here, then
-    /// writes everything. False when it couldn't be saved.
+    /// Finishes what is under way here, then writes everything. False when it
+    /// couldn't be saved.
     func handOver() async -> Bool {
         while isBusy, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
         await saveEverything()
         return !isBusy && !hasUnsavedChanges && !isSaving
+    }
+
+    func retire() {
+        saveTask?.cancel()
+        isRetired = true
     }
 
     func rename(to newName: String) {
@@ -1390,6 +1403,8 @@ final class EditorViewModel {
         // A save that is under way, or waiting, would put the edits back.
         while isSaving { try? await Task.sleep(for: .milliseconds(50)) }
         saveTask?.cancel()
+        let hadChanges = hasUnsavedChanges
+        hasUnsavedChanges = false
         do {
             let restored = try await library.revertToOriginal(record.id)
             document = restored
@@ -1406,7 +1421,10 @@ final class EditorViewModel {
             toast = .success(String(localized: "Original restored"))
             Haptics.success()
         } catch {
-            if hasUnsavedChanges { scheduleSave() }
+            if hadChanges {
+                hasUnsavedChanges = true
+                scheduleSave()
+            }
             toast = .error(error.localizedDescription)
         }
     }

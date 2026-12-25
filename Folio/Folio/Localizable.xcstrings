@@ -6161,12 +6161,12 @@
         }
       }
     },
-    "Your free form was started on “%@” and “%@”. Restore the original of one of them to use it here." : {
+    "Your free form was started on “%@” and “%@”. Restore the original of one, or delete it, to use it here." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你的免费表格已用在“%1$@”和“%2$@”上。将其中一份恢复为原始文件，即可在这里使用。"
+            "value" : "你的免费表格已用在“%1$@”和“%2$@”上。将其中一份恢复为原始文件或删除，即可在这里使用。"
           }
         }
       }

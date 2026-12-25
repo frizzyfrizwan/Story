@@ -101,11 +101,17 @@ struct SafetyScanner {
 
         // Flattened, the page's text includes typed-in values and notes.
         let flat = reader.flatten(page)
-        let fileText = flat.map(PageText.init(page:))
+        let fileText = flat.map { PageText(page: $0) }
         let hasFileText = !(fileText?.string.trimmed.isEmpty ?? true)
         var found: [RedactionCandidate] = []
         if let fileText {
             found += candidates(in: fileText, geometry: geometry, index: index, terms: terms)
+            // Without the drawn lines, two numbers can run together. As it is
+            // printed, the text still has them apart.
+            if let flat, flat.string?.contains("__") == true {
+                let printed = candidates(in: PageText(page: flat, keepsLines: true), geometry: geometry, index: index, terms: terms)
+                found = Self.adding(printed, to: found)
+            }
         }
 
         let image = reader.render(page, ocrScale)
@@ -165,6 +171,21 @@ struct SafetyScanner {
             if let kind = RedactionFinder.kind(forLabel: text.within(left)) ?? RedactionFinder.kind(forLabel: text.within(above)) {
                 add(kind, range)
             }
+        }
+        return result
+    }
+
+    /// `printed` finds what `found` missed. What was read across a line into
+    /// the next number gives way to it.
+    private static func adding(_ printed: [RedactionCandidate], to found: [RedactionCandidate]) -> [RedactionCandidate] {
+        var result = found
+        for candidate in printed {
+            func overlaps(_ other: RedactionCandidate) -> Bool { other.bounds.insetBy(dx: 1, dy: 1).intersects(candidate.bounds) }
+            if result.contains(where: { $0.kind == candidate.kind && overlaps($0) }) { continue }
+            if candidate.kind == .cardNumber || candidate.kind == .idNumber || candidate.kind == .accountNumber {
+                result.removeAll { $0.kind != .custom && overlaps($0) }
+            }
+            result.append(candidate)
         }
         return result
     }

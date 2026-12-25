@@ -35,7 +35,7 @@ struct EditorScreen: View {
                             .buttonStyle(.borderedProminent)
                     }
                 }
-            } else if let model {
+            } else if let model, !model.isRetired {
                 EditorView(model: model)
                     .id(ObjectIdentifier(model))
             } else if let loadError {
@@ -52,13 +52,15 @@ struct EditorScreen: View {
         }
         .task(id: documentID) { await load() }
         .onChange(of: library.editors[documentID] == nil) { _, isFree in
-            if isFree, model == nil { Task { await load() } }
+            if isFree, model?.isRetired ?? true { Task { await load() } }
         }
         .onDisappear {
             guard let model else { return }
             model.isClosing = true
             Task {
-                await model.saveEverything()
+                // Pages may still be on their way in. Until they are written,
+                // opening the document again waits.
+                _ = await model.handOver()
                 if model.isClosing { library.closeEditor(model) }
             }
         }
@@ -71,6 +73,7 @@ struct EditorScreen: View {
             isTakingOver = false
             couldNotTakeOver = !isSaved
             guard isSaved else { return }
+            other.retire()
             library.closeEditor(other)
         }
         model = nil
@@ -78,17 +81,17 @@ struct EditorScreen: View {
     }
 
     private func load() async {
-        if let model {
+        if let model, !model.isRetired {
             guard model.record.id != documentID else {
                 // Back on screen, for example after another view covered it.
                 model.isClosing = false
                 if library.editors[documentID] == nil { library.openEditor(model) }
                 return
             }
-            await model.saveEverything()
+            _ = await model.handOver()
             library.closeEditor(model)
-            self.model = nil
         }
+        model = nil
         guard library.editors[documentID] == nil else { return }
         loadError = nil
         guard let record = library.document(id: documentID) else {

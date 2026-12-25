@@ -232,7 +232,7 @@ struct FillFormSheet: View {
         case .pro:
             let started = offer.started
             guard offer.isHeldTwice else { return nil }
-            return String(localized: "Your free form was started on “\(started[0].name)” and “\(started[1].name)”. Restore the original of one of them to use it here.")
+            return String(localized: "Your free form was started on “\(started[0].name)” and “\(started[1].name)”. Restore the original of one, or delete it, to use it here.")
         case .firstForm:
             return offer.access(to: model.record) == .open
                 ? String(localized: "Your first form is free. No trial or payment details.")

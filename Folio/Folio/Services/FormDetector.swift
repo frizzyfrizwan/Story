@@ -24,9 +24,12 @@ struct FormFieldSpot: Identifiable {
     var isOnUprightCopy = false
     /// `rect` comes from the underscores in the file, so it is exact.
     var isMeasured = false
-    /// The signature lines of this form that are signed already. They aren't
-    /// offered again, but they still say how many people sign it.
-    var signedMarks: [FormFieldSpot] = []
+    /// Something is typed there already.
+    var isAnswered = false
+    /// The blanks of this form that are filled in or signed already. They
+    /// aren't offered again, but they still say how it is laid out and how
+    /// many people sign it.
+    var settled: [FormFieldSpot] = []
 
     /// Whose line this is, as far as the form says. The words naming the
     /// field itself don't count: "Employer:" asks for your employer, while
@@ -43,7 +46,7 @@ struct FormFieldSpot: Identifiable {
         FormFieldSpot(
             pageIndex: pageIndex, field: field, label: label, rect: rect, widget: widget,
             context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy, isMeasured: isMeasured,
-            signedMarks: signedMarks
+            isAnswered: isAnswered, settled: settled
         )
     }
 
@@ -198,15 +201,15 @@ enum FormDetector {
 
     // MARK: - Detection
 
-    /// What is still open on a page, and the signature lines that aren't.
+    /// What is still open on a page, and what isn't.
     private struct Found {
         var open: [FormFieldSpot] = []
-        var signed: [FormFieldSpot] = []
+        var settled: [FormFieldSpot] = []
 
         var spots: [FormFieldSpot] {
             open.map { spot in
                 var spot = spot
-                spot.signedMarks = signed
+                spot.settled = settled
                 return spot
             }
         }
@@ -227,7 +230,7 @@ enum FormDetector {
                 let lines = page.hasText ? textLines(on: page) : ocrLines(index, page)
                 let found = look(at: page, pageIndex: index, lines: readable(lines))
                 all.open += found.open
-                all.signed += found.signed
+                all.settled += found.settled
                 continue
             }
             // Labels only make sense the way the page is read, so a turned or
@@ -241,7 +244,7 @@ enum FormDetector {
                 return spot
             }
             all.open += found.open.map(moved)
-            all.signed += found.signed.map(moved)
+            all.settled += found.settled.map(moved)
         }
         return all.spots
     }
@@ -270,9 +273,11 @@ enum FormDetector {
             .map { place($0.bounds) }
 
         let flat = flatSpots(in: lines, pageIndex: pageIndex, pageBounds: pageBounds)
-            .filter { spot in
-                !widgetRects.contains { $0.intersects(spot.rect) }
-                    && !existingText.contains { $0.intersects(spot.rect.insetBy(dx: 2, dy: 2)) }
+            .filter { spot in !widgetRects.contains { $0.intersects(spot.rect) } }
+            .map { spot in
+                var spot = spot
+                spot.isAnswered = existingText.contains { $0.intersects(spot.rect.insetBy(dx: 2, dy: 2)) }
+                return spot
             }
         spots += flat
         let headings = sectionHeadings(in: lines)
@@ -282,7 +287,7 @@ enum FormDetector {
         var found = refine(spots)
         var ruled: [CGRect] = []
         // Without underscores in the file, look for the lines on the page.
-        if found.contains(where: { $0.widget == nil && !($0.isMeasured && page.hasText) }) {
+        if found.contains(where: { $0.widget == nil && !$0.isAnswered && !($0.isMeasured && page.hasText) }) {
             let rules = PrintedRules.find(on: page)
             ruled = rules.flatMap(\.pieces)
             let texts = lines.map { shown($0.rect) }
@@ -308,12 +313,14 @@ enum FormDetector {
         // "Landlord signature: ____  Date: ____": the date is the landlord's,
         // even when that signature is already there.
         let signers = found.filter { $0.field.isMark && $0.namedParty != nil }
+        let filledIn = answeredSpots(in: lines, pageIndex: pageIndex, pageBounds: pageBounds)
+            .filter { spot in !found.contains { $0.field == spot.field && $0.rect.intersects(spot.rect) } }
         var result = Found()
-        for spot in found {
+        for spot in found + filledIn {
             var placed = spot
             placed.section = party(besides: spot, signers: signers) ?? party(at: spot.rect, headings: headings)
-            if spot.field.isMark, SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown) + ruled) {
-                result.signed.append(placed)
+            if spot.isAnswered || spot.field.isMark && SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown) + ruled) {
+                result.settled.append(placed)
             } else {
                 result.open.append(placed)
             }
@@ -410,7 +417,7 @@ enum FormDetector {
             guard !duplicate else { continue }
             kept.append(FormFieldSpot(
                 pageIndex: spot.pageIndex, field: field, label: spot.label, rect: spot.rect,
-                widget: spot.widget, context: spot.context, datePart: spot.datePart, isMeasured: spot.isMeasured
+                widget: spot.widget, context: spot.context, datePart: spot.datePart, isMeasured: spot.isMeasured, isAnswered: spot.isAnswered
             ))
         }
         return kept
@@ -433,15 +440,15 @@ enum FormDetector {
                     widget: annotation, context: normalize(annotation.fieldName ?? "")
                 )
             case .text:
-                guard (annotation.widgetStringValue ?? "").trimmed.isEmpty else { return nil }
+                let isAnswered = !(annotation.widgetStringValue ?? "").trimmed.isEmpty
                 let name = normalize(annotation.fieldName ?? "")
                 if let field = classify(name) {
                     return FormFieldSpot(
-                        pageIndex: pageIndex, field: field, label: printed ?? field.title, rect: bounds, widget: annotation, context: name
+                        pageIndex: pageIndex, field: field, label: printed ?? field.title, rect: bounds, widget: annotation, context: name, isAnswered: isAnswered
                     )
                 }
                 if let printed, let field = classify(printed) {
-                    return FormFieldSpot(pageIndex: pageIndex, field: field, label: printed, rect: bounds, widget: annotation, context: name)
+                    return FormFieldSpot(pageIndex: pageIndex, field: field, label: printed, rect: bounds, widget: annotation, context: name, isAnswered: isAnswered)
                 }
                 return nil
             default:
@@ -636,6 +643,28 @@ enum FormDetector {
             ))
         }
         return spots
+    }
+
+    /// "Name: Jane Appleseed": answers that are part of the page itself, as on
+    /// a finished copy or a turned page. Only where they are matters.
+    private static func answeredSpots(in lines: [PageTextLine], pageIndex: Int, pageBounds: CGRect) -> [FormFieldSpot] {
+        lines.flatMap { line -> [FormFieldSpot] in
+            let ns = line.text as NSString
+            let matches = labelMatches(in: line.text)
+            return matches.indices.compactMap { i in
+                let start = NSMaxRange(matches[i].range), end = i + 1 < matches.count ? matches[i + 1].range.location : ns.length
+                guard end > start else { return nil }
+                let tail = ns.substring(with: NSRange(location: start, length: end - start))
+                guard tail.trimmed.hasPrefix(":") || tail.trimmed.hasPrefix("_"), !isBlankTail(tail) else { return nil }
+                let labelRect = line.boundsOfRange(matches[i].range)
+                guard !labelRect.isNull, labelRect.width > 0 else { return nil }
+                let label = segmentLabel(line.text, matches: matches, index: i)
+                return FormFieldSpot(
+                    pageIndex: pageIndex, field: matches[i].field, label: label,
+                    rect: blankToRight(of: labelRect, nextLabel: nil, pageBounds: pageBounds), widget: nil, context: label, isAnswered: true
+                )
+            }
+        }
     }
 
     /// The stretch of a line around `range`, cut at line breaks, tabs and

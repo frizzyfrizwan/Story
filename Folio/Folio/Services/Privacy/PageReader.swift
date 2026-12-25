@@ -27,10 +27,10 @@ struct PageText {
     ///
     /// Something typed on a line of underscores can come back woven into it,
     /// as "_1_2_3_-_4_5". Those underscores are left out, or a number would
-    /// go unnoticed.
-    init(page: PDFPage) {
+    /// go unnoticed. `keepsLines` gives the text as it is.
+    init(page: PDFPage, keepsLines: Bool = false) {
         let raw = (page.string ?? "") as NSString
-        let kept = Self.withoutLines(raw)
+        let kept = keepsLines ? (text: raw as String, places: Array(0..<raw.length)) : Self.withoutLines(raw)
         string = kept.text
         rects = { range in
             guard range.length > 0, NSMaxRange(range) <= kept.places.count else { return [] }

@@ -343,6 +343,12 @@ final class LibraryStore {
         if record.holdsFreeAnswers, var twin = document(id: copy.id) {
             twin.freeFillPages = record.freeFillPages
             twin.freeFormSource = record.freeFormID
+            // Its original is the empty form too, not the answers.
+            if record.hasOriginalBackup {
+                try? fileManager.removeItem(at: originalURL(for: twin.id))
+                try fileManager.copyItem(at: originalURL(for: id), to: originalURL(for: twin.id))
+                twin.hasOriginalBackup = true
+            }
             update(twin)
             copy = twin
         }

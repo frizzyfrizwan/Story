@@ -174,6 +174,109 @@ final class FormKindsTests: XCTestCase {
         XCTAssertEqual(Set(again.filter(\.isOn).map(\.spot.field)), [.fullName, .email])
     }
 
+    /// The name, date and initials that go with a signature, wherever a form
+    /// puts them. `on` is what starts switched on, top to bottom, left to right.
+    func testWhatGoesWithASignatureIsForWhoeverSignsThere() async throws {
+        let s = "______________________", d = "____________"
+        typealias Form = (name: String, lines: [Fixture.Line], me: FormParty?, on: [String])
+        func stacked(_ texts: [String]) -> [Fixture.Line] { texts.enumerated().map { line($1, 64, 100 + CGFloat($0) * 40) } }
+        let forms: [Form] = [
+            ("tenant block, landlord block", stacked(["Tenant signature: \(s)", "Print name: \(s)", "Date: \(d)", "Landlord signature: \(s)", "Print name: \(s)", "Date: \(d)"]),
+             nil, ["Tenant signature", "Print name", "Date"]),
+            ("landlord block, tenant block", stacked(["Landlord signature: \(s)", "Print name: \(s)", "Date: \(d)", "Tenant signature: \(s)", "Print name: \(s)", "Date: \(d)"]),
+             nil, ["Tenant signature", "Print name", "Date"]),
+            ("names over the signatures", stacked(["Print name: \(s)", "Tenant signature: \(s)", "Date: \(d)", "Print name: \(s)", "Landlord signature: \(s)", "Date: \(d)"]),
+             nil, ["Print name", "Tenant signature", "Date"]),
+            ("landlord first, names over the signatures", stacked(["Full name: \(s)", "Print name: \(s)", "Landlord signature: \(s)", "Print name: \(s)", "Tenant signature: \(s)"]),
+             nil, ["Full name", "Print name", "Tenant signature"]),
+            ("customer and employee", stacked(["Customer signature: \(s)", "Date: \(d)", "Employee signature: \(s)", "Date: \(d)"]),
+             .customer, ["Customer signature", "Date"]),
+            ("contractor", stacked(["Customer signature: \(s)   Date: \(d)", "Contractor signature: \(s)   Date: \(d)", "Contractor name: \(s)"]),
+             nil, ["Customer signature", "Date"]),
+            ("authorized", stacked(["Customer signature: \(s)", "Authorized signature: \(s)", "Date: \(d)"]), nil, ["Customer signature"]),
+            ("a word above a line without a name", stacked(["Customer", "Signature: \(s)", "Date: \(d)", "Contractor", "Signature: \(s)", "Date: \(d)"]),
+             nil, ["Signature", "Date"]),
+            ("two applicants with initials", stacked(["Applicant signature: \(s)   Initials: ______", "Applicant signature: \(s)   Initials: ______"]),
+             nil, ["Applicant signature", "Initials"]),
+            ("tenant and landlord with initials", stacked(["Tenant signature: \(s)   Initials: ______", "Landlord signature: \(s)   Initials: ______"]),
+             nil, ["Tenant signature", "Initials"]),
+            ("initials on every rule, and once for the landlord", stacked(["1. No smoking. Initials: ______", "2. No pets. Initials: ______", "Tenant signature: \(s)", "Landlord signature: \(s)", "Initials: ______"]),
+             nil, ["1. No smoking. Initials", "2. No pets. Initials", "Tenant signature"]),
+            ("two applicant blocks", stacked(["Applicant signature: \(s)", "Print name: \(s)", "Date: \(d)", "Applicant signature: \(s)", "Print name: \(s)", "Date: \(d)"]),
+             nil, ["Applicant signature", "Print name", "Date"]),
+            ("the form's own name, then two blocks", stacked(["Name: \(s)", "Email: \(s)", "Phone: \(s)", "Mobile: \(s)", "Tenant signature: \(s)", "Name: \(s)", "Landlord signature: \(s)", "Name: \(s)"]),
+             nil, ["Name", "Email", "Phone", "Mobile", "Tenant signature", "Name"]),
+            ("two bare signatures under your details", stacked(["Full name: \(s)", "Phone: \(s)", "Mobile: \(s)", "Signature: \(s)", "Print name: \(s)", "Signature: \(s)", "Print name: \(s)"]),
+             nil, ["Full name", "Phone", "Mobile"]),
+            ("side by side", [
+                line("Full name: \(s)", 64, 80),
+                line("Tenant signature: ______________", 64, 140), line("Landlord signature: ______________", 330, 140),
+                line("Print name: ______________", 64, 180), line("Print name: ______________", 330, 180),
+                line("Date: ______________", 64, 220), line("Date: ______________", 330, 220),
+            ], nil, ["Full name", "Tenant signature", "Print name", "Date"]),
+            ("side by side, names first", [
+                line("Print name: ______________", 64, 100), line("Print name: ______________", 330, 100),
+                line("Landlord signature: ______________", 64, 140), line("Tenant signature: ______________", 330, 140),
+            ], nil, ["Print name", "Tenant signature"]),
+            ("one person", stacked(["Full name: \(s)", "Email: \(s)", "Your signature: \(s)", "Print name: \(s)", "Date: \(d)"]),
+             nil, ["Full name", "Email", "Your signature", "Print name", "Date"]),
+        ]
+        let profile = SampleForm.profile(.english)
+        func ordered(_ spots: [FormFieldSpot]) -> [FormFieldSpot] { FormRoles.rows(spots).flatMap { $0 } }
+        for form in forms {
+            for turned in [false, true] {
+                let name = "\(form.name)\(turned ? ", turned" : "")"
+                let upright = Fixture.document([form.lines])
+                let model = try await model(turned ? Fixture.turnedToRead(upright) : upright)
+                model.formParty = form.me
+                let spots = ordered(await model.detectFormFields())
+                let items = EditorViewModel.fillItems(for: spots, profile: profile, me: form.me)
+                XCTAssertEqual(items.filter(\.isOn).map(\.spot.label), form.on, "\(name)\n\(words(spots, FormRoles(spots: spots, me: form.me)))")
+                if form.name.hasPrefix("landlord first") {
+                    XCTAssertEqual(items.first { $0.spot.label == "Print name" }?.isOn, false, "That one goes with the landlord's line")
+                }
+
+                // Everything but the signature is added now, and the signing is
+                // left for later. What is open then is still the same people's.
+                let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
+                let short = try XCTUnwrap(SignaturePadView.renderTyped("JA")?.trimmedToOpaqueBounds())
+                let left = items.filter { $0.isOn && $0.spot.field == .signature }.map(\.spot.label)
+                model.applyFill(items.filter { $0.spot.field != .signature }, signature: mark, initials: short)
+                let again = EditorViewModel.fillItems(for: ordered(await model.detectFormFields()), profile: profile, me: form.me)
+                XCTAssertEqual(again.filter(\.isOn).map(\.spot.label), left, "\(name), signing later")
+                // And when all of yours is done, nothing more is offered.
+                model.applyFill(again, signature: mark, initials: short)
+                let last = EditorViewModel.fillItems(for: await model.detectFormFields(), profile: profile, me: form.me)
+                XCTAssertEqual(last.filter(\.isOn).map(\.spot.label), [], "\(name), all done")
+            }
+        }
+    }
+
+    func testSignersFolioHasNoWordFor() {
+        func signer(_ label: String) -> String? { FormParty.unknownSigner(in: label, context: label, isFormField: false) }
+        for (label, word) in [
+            ("Contractor signature", "contractor"), ("Authorized Signature", "authorized"), ("Provider's signature", "provider"),
+            ("Signature of contractor", "contractor"), ("Signature of the lender", "lender"), ("Teacher initials", "teacher"),
+            ("Contractor sign here", "contractor"), ("承包人签字", "承包人"), ("施工单位（签章）", "施工单位"),
+        ] { XCTAssertEqual(signer(label), word, label) }
+        for label in ["Signature", "Your signature", "X Signature", "Sign here", "Please sign here", "Full signature", "Electronic signature",
+                      "Signature and date", "1. Signature", "Your initials", "Initials", "本人签名", "签名", "声明人签字", "Signature of person signing"] {
+            XCTAssertNil(signer(label), label)
+        }
+    }
+
+    /// The only line left is one Folio can't place. Asked to sign wherever it
+    /// asks, it says so and signs nothing.
+    func testAskFolioLeavesTheContractorsLineAlone() async throws {
+        let model = try await model(Fixture.document([[line("Contractor signature: ______________________", 64, 120)]]))
+        let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
+        let context = EditorViewModel.CommandContext(profile: SampleForm.profile(.english), signature: mark, initials: mark)
+        _ = await model.run([.sign(pages: [])], context: context)
+        XCTAssertEqual(model.activeSheet, .fillForm)
+        let open = await model.detectFormFields().count
+        XCTAssertEqual(open, 1)
+    }
+
     func testADateBesideSomeoneElsesSignatureIsTheirs() {
         let document = Fixture.document([[
             line("Tenant signature: ____________________   Date: ____________", 64, 120),

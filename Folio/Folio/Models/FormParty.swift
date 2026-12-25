@@ -106,6 +106,39 @@ enum FormParty: String, CaseIterable, Identifiable, Codable {
         return (party, try! NSRegularExpression(pattern: "(?i)" + all.joined(separator: "|")))
     }
 
+    // MARK: Signers without a word above
+
+    /// Words next to "signature" that don't name a person, or that mean you.
+    private static let plainWords: Set<String> = [
+        "your", "my", "own", "self", "x", "signer", "signatory", "undersigned", "person", "individual", "user", "first",
+        "full", "legal", "electronic", "digital", "handwritten", "original", "valid", "personal", "wet",
+        "please", "sign", "signed", "signature", "initial", "initials", "here", "add", "provide", "type", "typed", "draw", "required",
+        "name", "print", "printed", "date", "and", "or", "the", "a", "an", "this", "with", "in", "ink", "by", "of", "to", "be", "for",
+        "form", "page", "field", "text", "undefined", "main", "section", "block", "box",
+    ]
+
+    private static let wordBefore = try! NSRegularExpression(
+        pattern: #"(?i)([\p{Latin}][\p{Latin}'’\-]*)\s+(?:e-?)?(?:signature|signed|sign here|initials?)(?![A-Za-z])"#)
+    private static let wordAfter = try! NSRegularExpression(
+        pattern: #"(?i)(?:signature|signed|initials?)\s+(?:of|by|for|on behalf of)\s+(?:(?:the|an?|your)\s+)?([\p{Latin}][\p{Latin}'’\-]*)"#)
+    private static let chineseBefore = try! NSRegularExpression(
+        pattern: #"([\p{Han}]{1,8}(?:人|方|者|员|师|长|单位|公司|代表))\s*[（(]?\s*(?:签名|签字|签章|签署|盖章)"#)
+    private static let chineseForYou = ["本人", "签名人", "签字人", "签署人", "声明人", "承诺人", "填写人", "填报人"]
+
+    /// "Contractor signature", "Signature of provider", "承包方签字": somebody
+    /// is named, in a word that isn't in the list above.
+    static func unknownSigner(in label: String, context: String, isFormField: Bool) -> String? {
+        func words(_ regex: NSRegularExpression, _ raw: String) -> [String] {
+            let text = raw.foldingWidth
+            return regex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length))
+                .map { (text as NSString).substring(with: $0.range(at: 1)).lowercased() }
+        }
+        let latin = (words(wordBefore, label) + (isFormField ? words(wordBefore, context) : []) + words(wordAfter, label) + words(wordAfter, context))
+            .map { $0.replacingOccurrences(of: "['’]s?$", with: "", options: .regularExpression) }
+        if let word = latin.first(where: { !plainWords.contains($0) }) { return word }
+        return words(chineseBefore, label).first { word in !chineseForYou.contains { word.hasSuffix($0) } }
+    }
+
     /// The party a label or heading names, or nil when it names none.
     static func named(in raw: String) -> FormParty? {
         let text = raw.foldingWidth
