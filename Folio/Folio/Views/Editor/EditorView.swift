@@ -13,6 +13,7 @@ struct EditorView: View {
     @Environment(StoreService.self) private var store
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(FirstFormOffer.self) private var offer
 
     @State private var renameText = ""
     @State private var showScanner = false
@@ -74,8 +75,12 @@ struct EditorView: View {
         .sheet(item: $model.shareSource) { source in
             ShareReviewSheet(source: source)
         }
-        .sheet(item: $model.exportItem, onDismiss: { ShareFolder.removeAll() }) { item in
-            DocumentExporter(url: item.url) { _ in model.exportItem = nil }
+        .sheet(item: $model.exportItem) { item in
+            DocumentExporter(url: item.url) { saved in
+                if saved { offer.noteFinished(model.record.id, hasFreeAnswers: model.record.holdsFreeAnswers, isPro: store.isPro) }
+                model.exportItem = nil
+            }
+            .onDisappear { ShareFolder.remove(item.url) }
         }
         .confirmationDialog("Export the editable file?", isPresented: $confirmEditableExport, titleVisibility: .visible) {
             Button("Export editable file") {
@@ -260,7 +265,7 @@ struct EditorView: View {
                     renameText = model.record.name
                     model.isRenaming = true
                 }
-                Button(proTitle("Fill it for me"), systemImage: "text.badge.checkmark") {
+                Button(fillNeedsPro ? proTitle("Fill it for me") : String(localized: "Fill it for me"), systemImage: "text.badge.checkmark") {
                     openFill()
                 }
                 Button(proTitle("Ask Folio"), systemImage: "sparkles") {
@@ -306,6 +311,8 @@ struct EditorView: View {
         }
         .accessibilityLabel("More")
     }
+
+    private var fillNeedsPro: Bool { offer.access(to: model.record) == .usedUp }
 
     private func proTitle(_ title: LocalizedStringResource) -> String {
         let text = String(localized: title)

@@ -28,6 +28,45 @@ enum DemoSeeder {
         return value.hasPrefix("-") ? nil : value
     }
 
+    /// `-fixture-reset` starts like a new install: no documents, no details,
+    /// no signature, the free form not used.
+    @MainActor
+    static func resetIfRequested() {
+        guard CommandLine.arguments.contains("-fixture-reset") else { return }
+        for place in [FileManager.SearchPathDirectory.documentDirectory, .applicationSupportDirectory] {
+            let folder = FileManager.default.urls(for: place, in: .userDomainMask)[0].appendingPathComponent("Folio", isDirectory: true)
+            try? FileManager.default.removeItem(at: folder)
+        }
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        for scenario in ScriptedStoreBackend.Scenario.allCases {
+            UserDefaults(suiteName: "store.scripted.\(scenario.rawValue)")?.removePersistentDomain(forName: "store.scripted.\(scenario.rawValue)")
+        }
+    }
+
+    /// `-fixture-import "Name"` opens a made-up form the way Files and Mail
+    /// do: as a copy in Folio's Inbox. `-fixture-details` adds made-up
+    /// details and a signature first, as a returning person would have.
+    @MainActor
+    static func importIfRequested(library: LibraryStore, router: Router, me: MeProfileStore, signatures: SignatureStore) async {
+        let arguments = CommandLine.arguments
+        if arguments.contains("-fixture-details") {
+            let profile = isChinese ? SampleForm.profile(.chinese) : sampleProfile
+            if me.profile.isEmpty { me.save(profile) }
+            if signatures.signatures.isEmpty, let typed = SignaturePadView.renderTyped(profile.fullName) {
+                _ = try? signatures.add(image: typed.trimmedToOpaqueBounds(), label: "Signature")
+            }
+        }
+        guard let index = arguments.firstIndex(of: "-fixture-import"), index + 1 < arguments.count else { return }
+        let inbox = library.rootURL.deletingLastPathComponent().appendingPathComponent("Inbox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let url = inbox.appendingPathComponent("\(arguments[index + 1]).pdf")
+        let form = isChinese ? SampleForm.chinese() : makeSampleForm()
+        let options: [PDFDocumentWriteOption: Any] = arguments.contains("-fixture-locked")
+            ? [.userPasswordOption: "folio", .ownerPasswordOption: "folio"] : [:]
+        guard form.write(to: url, withOptions: options) else { return }
+        await router.open(externalURL: url, library: library)
+    }
+
     static let formName = "Rental application"
     static let guideName = "Welcome to Folio"
 

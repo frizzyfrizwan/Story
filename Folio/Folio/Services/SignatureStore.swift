@@ -6,7 +6,7 @@ final class SignatureStore {
     enum SignatureError: LocalizedError {
         case encodingFailed
 
-        var errorDescription: String? { "The signature couldn't be saved." }
+        var errorDescription: String? { String(localized: "The signature couldn't be saved.") }
     }
 
     /// Free users keep one signature; Pro keeps the vault.

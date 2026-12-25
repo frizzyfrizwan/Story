@@ -10,6 +10,7 @@ struct FillFormSheet: View {
     @Environment(MeProfileStore.self) private var me
     @Environment(SignatureStore.self) private var signatures
     @Environment(StoreService.self) private var store
+    @Environment(FirstFormOffer.self) private var offer
     @Environment(\.dismiss) private var dismiss
 
     @State private var items: [EditorViewModel.FillItem] = []
@@ -19,6 +20,8 @@ struct FillFormSheet: View {
     @State private var showSignaturePad = false
     @State private var showPaywall = false
     @State private var confirmMarks = false
+    @State private var confirmMove = false
+    @State private var movesOfferHere = false
     @State private var onPage = false
     @State private var showAnswers = true
     @State private var editing: UUID?
@@ -54,8 +57,24 @@ struct FillFormSheet: View {
 
     private var chosenMarks: [EditorViewModel.FillItem] { chosen.filter(\.spot.field.isMark) }
 
-    /// The practice form is free from start to finish.
-    private var mayFill: Bool { store.isPro || model.record.isSampleDocument || FeatureOptions.mayFillFreely(model.record) }
+    private enum Cost: Equatable {
+        /// Pro, or the practice form, which is free from start to finish.
+        case included
+        /// The free first form.
+        case firstForm
+        /// The free form was started on another document.
+        case firstFormElsewhere(DocumentRecord)
+        case pro
+    }
+
+    private var cost: Cost {
+        if store.isPro || model.record.isSampleDocument { return .included }
+        switch offer.access(to: model.record) {
+        case .open, .mine: return .firstForm
+        case .startedElsewhere(let other): return .firstFormElsewhere(other)
+        case .usedUp: return .pro
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -69,13 +88,7 @@ struct FillFormSheet: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if shown.isEmpty {
-                    ContentUnavailableView {
-                        Label("No blanks found", systemImage: "text.badge.xmark")
-                    } description: {
-                        Text(unreadPages.isEmpty
-                             ? "Folio looks for labels like Name, Date and Signature. To type anywhere, use Text in the dock."
-                             : "Some pages couldn't be read. To type anywhere, use Text in the dock.")
-                    }
+                    nothingToFill
                 } else if onPage {
                     FillPagePreview(model: model, items: $items, indices: shown, showAnswers: showAnswers, markImage: markImage, editing: $editing)
                 } else {
@@ -118,8 +131,14 @@ struct FillFormSheet: View {
                     _ = try? signatures.add(image: image, label: label)
                 }
             }
-            .sheet(isPresented: $showPaywall) {
-                PaywallView(feature: .fillForMe)
+            .sheet(isPresented: $showPaywall, onDismiss: {
+                // Back to the answers they had checked, and on with the tap
+                // that led here. Signing is asked about first.
+                if store.isPro { add(afterBuying: true) }
+            }) {
+                PaywallView(feature: .fillForMe, waiting: chosen.count == 1
+                    ? String(localized: "1 answer is ready for this form")
+                    : String(localized: "\(chosen.count) answers are ready for this form"))
             }
             .sheet(item: Binding(get: { editing.map(EditTarget.init) }, set: { editing = $0?.id })) { target in
                 if let index = items.firstIndex(where: { $0.id == target.id }) {
@@ -130,6 +149,21 @@ struct FillFormSheet: View {
                 Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
             } message: {
                 Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
+            }
+            .confirmationDialog("Use your free form here?", isPresented: $confirmMove, titleVisibility: .visible) {
+                Button("Use it here") {
+                    movesOfferHere = true
+                    Task {
+                        // One question at a time: let this one close first.
+                        try? await Task.sleep(for: .milliseconds(400))
+                        add()
+                    }
+                }
+                Button("See Folio Pro") { showPaywall = true }
+            } message: {
+                if case .firstFormElsewhere(let other) = cost {
+                    Text("You started it on “\(other.name)”. The answers there stay, and you can still change and share it.")
+                }
             }
             .task { await load() }
             .onDisappear {
@@ -151,18 +185,19 @@ struct FillFormSheet: View {
                 Toggle("Show the answers", isOn: $showAnswers)
                     .font(.subheadline)
             }
+            if let offerLine {
+                Text(offerLine)
+                    .font(.footnote.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("fillOffer")
+            }
             Button {
-                if !mayFill {
-                    showPaywall = true
-                } else if chosenMarks.count > 1 {
-                    confirmMarks = true
-                } else {
-                    fill()
-                }
+                add()
             } label: {
                 HStack(spacing: 8) {
                     Text(chosen.count == 1 ? "Add 1 answer" : "Add \(chosen.count) answers").fontWeight(.semibold)
-                    if !mayFill { ProBadge() }
+                    if cost == .pro { ProBadge() }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
@@ -177,6 +212,37 @@ struct FillFormSheet: View {
         }
         .padding(16)
         .background(.bar)
+    }
+
+    /// Said before anything is filled in, next to the button.
+    private var offerLine: String? {
+        switch cost {
+        case .included, .pro: return nil
+        case .firstForm:
+            return offer.access(to: model.record) == .open
+                ? String(localized: "Your first form is free. No trial or payment details.")
+                : String(localized: "This is your free form. Change and share it as often as you like.")
+        case .firstFormElsewhere(let other):
+            return String(localized: "Your free form was started on “\(other.name)”.")
+        }
+    }
+
+    private var nothingToFill: some View {
+        ContentUnavailableView {
+            Label(model.record.hasOriginalBackup ? String(localized: "No more blanks found") : String(localized: "No blanks found"), systemImage: "text.badge.xmark")
+        } description: {
+            Text(unreadPages.isEmpty
+                 ? "Folio looks for labels like Name, Date and Signature. You can always fill the page in by hand."
+                 : "Some pages couldn't be read. You can always fill them in by hand.")
+        } actions: {
+            Button("Type on the page") {
+                dismiss()
+                model.mode = .text
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("fillByHand")
+            Button("Place a signature") { model.activeSheet = .signaturePicker }
+        }
     }
 
     private var statusLine: String {
@@ -250,7 +316,12 @@ struct FillFormSheet: View {
             Section {
                 EmptyView()
             } footer: {
-                Text("Check each answer. Everything Folio adds can be undone, and your original file is kept.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Check each answer. Everything Folio adds can be undone, and your original file is kept.")
+                    if cost == .firstForm, offer.isUnused {
+                        Text("Your free form is used once you save or share a finished copy. After that you can still change it and send it again.")
+                    }
+                }
             }
         }
     }
@@ -342,6 +413,10 @@ struct FillFormSheet: View {
         unreadPages = scan.unreadPages
         items = EditorViewModel.fillItems(for: scan.spots, profile: profile, me: model.formParty)
         isLoading = false
+        #if DEBUG
+        TaskLog.note(scan.spots.isEmpty ? .failed(.noBlanks) : .blanksFound(scan.spots.count))
+        if !scan.unreadPages.isEmpty { TaskLog.note(.failed(.unreadPages)) }
+        #endif
     }
 
     /// Who's who changed: work out every line's owner again, keeping typing.
@@ -363,15 +438,41 @@ struct FillFormSheet: View {
         }
     }
 
+    /// What the button does. The offer is looked up again here, because
+    /// another window can have started a form in the meantime.
+    private func add(afterBuying: Bool = false) {
+        #if DEBUG
+        if afterBuying { TaskLog.note(.carriedOn) }
+        #endif
+        switch cost {
+        case .pro:
+            showPaywall = true
+            return
+        case .firstFormElsewhere where !movesOfferHere:
+            confirmMove = true
+            return
+        case .included, .firstForm, .firstFormElsewhere:
+            break
+        }
+        if chosenMarks.count > 1 || (afterBuying && !chosenMarks.isEmpty) {
+            confirmMarks = true
+        } else {
+            fill()
+        }
+    }
+
     private func fill() {
         let count = model.applyFill(
             chosen,
             signature: markImage(for: .signature),
-            initials: markImage(for: .initials)
+            initials: markImage(for: .initials),
+            asFreeForm: cost != .included
         )
         guard count > 0 else { return }
         applied = true
-        FeatureOptions.noteFilled(model.record, isPro: store.isPro)
+        #if DEBUG
+        TaskLog.note(.answersAdded(count))
+        #endif
         let summary = model.fillSummary
         dismiss()
         var message = count == 1 ? String(localized: "1 answer added") : String(localized: "\(count) answers added")

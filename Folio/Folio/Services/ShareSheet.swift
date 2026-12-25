@@ -10,8 +10,8 @@ struct ShareSheet: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
-        controller.completionWithItemsHandler = { _, completed, _, _ in
-            onComplete?(completed)
+        controller.completionWithItemsHandler = { _, completed, _, error in
+            onComplete?(completed && error == nil)
         }
         return controller
     }
@@ -42,7 +42,7 @@ struct DocumentExporter: UIViewControllerRepresentable {
         }
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onComplete?(true)
+            onComplete?(!urls.isEmpty)
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {

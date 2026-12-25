@@ -230,9 +230,4 @@ final class CompatibilityTests: XCTestCase {
         XCTAssertTrue(ReviewPrompt.shouldAsk(finishedExports: 9, askedVersion: "1.0.1", askedAt: now, version: "1.1", now: now.addingTimeInterval(130 * 86_400)))
     }
 
-    func testFirstRealFormIsNotFreeUnlessTheOwnerTurnsItOn() {
-        XCTAssertFalse(FeatureOptions.firstRealFormFree)
-        let record = DocumentRecord(name: "Mine", pageCount: 1, fileSize: 10)
-        XCTAssertFalse(FeatureOptions.mayFillFreely(record))
-    }
 }

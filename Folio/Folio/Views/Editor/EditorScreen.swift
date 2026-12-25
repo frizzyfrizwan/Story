@@ -9,10 +9,27 @@ struct EditorScreen: View {
     @State private var model: EditorViewModel?
     @State private var loadError: String?
 
+    /// Two windows writing the same file would overwrite each other's edits,
+    /// so only one of them edits it at a time.
+    private var isOpenElsewhere: Bool {
+        guard let editor = library.editors[documentID], !editor.isClosing else { return false }
+        return editor !== model
+    }
+
     var body: some View {
         Group {
-            if let model {
+            if isOpenElsewhere {
+                ContentUnavailableView {
+                    Label("Open in another window", systemImage: "macwindow.on.rectangle")
+                } description: {
+                    Text("Your changes there are saved before it opens here.")
+                } actions: {
+                    Button("Edit it here") { Task { await takeOver() } }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else if let model {
                 EditorView(model: model)
+                    .id(ObjectIdentifier(model))
             } else if let loadError {
                 ContentUnavailableView(
                     "Couldn't open document",
@@ -26,12 +43,44 @@ struct EditorScreen: View {
             }
         }
         .task(id: documentID) { await load() }
+        .onChange(of: library.editors[documentID] == nil) { _, isFree in
+            if isFree, model == nil { Task { await load() } }
+        }
+        .onDisappear {
+            guard let model else { return }
+            model.isClosing = true
+            Task {
+                await model.saveEverything()
+                if model.isClosing { library.closeEditor(model) }
+            }
+        }
+    }
+
+    private func takeOver() async {
+        if let other = library.editors[documentID] {
+            await other.saveEverything()
+            library.closeEditor(other)
+        }
+        model = nil
+        await load()
     }
 
     private func load() async {
-        guard model == nil else { return }
+        if let model {
+            guard model.record.id != documentID else {
+                // Back on screen, for example after another view covered it.
+                model.isClosing = false
+                if library.editors[documentID] == nil { library.openEditor(model) }
+                return
+            }
+            await model.saveEverything()
+            library.closeEditor(model)
+            self.model = nil
+        }
+        guard library.editors[documentID] == nil else { return }
+        loadError = nil
         guard let record = library.document(id: documentID) else {
-            loadError = "That document is no longer in your library."
+            loadError = String(localized: "That document is no longer in your library.")
             return
         }
         let url = library.fileURL(for: record.id)
@@ -39,9 +88,14 @@ struct EditorScreen: View {
             PDFDocument(url: url)
         }.value
         guard let document else {
-            loadError = "The file could not be read."
+            loadError = String(localized: "The file could not be read.")
             return
         }
-        model = EditorViewModel(record: record, document: document, library: library)
+        let opened = EditorViewModel(record: record, document: document, library: library)
+        library.openEditor(opened)
+        model = opened
+        #if DEBUG
+        TaskLog.note(.opened(practice: record.isSampleDocument))
+        #endif
     }
 }

@@ -96,16 +96,37 @@ final class EditorViewModel {
     weak var pdfView: PDFView?
     private var saveTask: Task<Void, Never>?
     private(set) var hasUnsavedChanges = false
+    /// Off screen and writing its last changes.
+    var isClosing = false
     private(set) var isSaving = false
     /// Notes are lifted off a page for a moment while it is redrawn. Saving
     /// then would write the document without them.
     private var isRedrawing = false
+
+    /// Pages holding answers from the free first form. The marks sit on the
+    /// pages themselves, so moving, turning or redrawing one keeps its mark.
+    private var freeFilled: Set<PDFPage> = []
 
     init(record: DocumentRecord, document: PDFDocument, library: LibraryStore) {
         self.record = record
         self.document = document
         self.library = library
         self.pageCount = document.pageCount
+        freeFilled = Set((record.freeFillPages ?? []).compactMap(document.page))
+    }
+
+    private var freeFillPages: [Int] {
+        guard !freeFilled.isEmpty else { return [] }
+        return document.allPages.enumerated().filter { freeFilled.contains($0.element) }.map(\.offset)
+    }
+
+    /// The library hears about it straight away: the free form is whichever
+    /// document holds these answers right now.
+    private func noteFreeFillPages() {
+        let pages = freeFillPages
+        guard record.freeFillPages ?? [] != pages else { return }
+        library.setFreeFillPages(pages, for: record.id)
+        if let fresh = library.document(id: record.id) { record = fresh }
     }
 
     func attach(pdfView: PDFView) {
@@ -229,6 +250,7 @@ final class EditorViewModel {
         pageCount = document.pageCount
         thumbnailCache.removeAllObjects()
         hasUnsavedChanges = true
+        noteFreeFillPages()
         if structural {
             pdfView?.layoutDocumentView()
         }
@@ -599,6 +621,7 @@ final class EditorViewModel {
 
     func duplicate(page index: Int) {
         guard let page = document.page(at: index), let copy = page.copy() as? PDFPage else { return }
+        if freeFilled.contains(page) { freeFilled.insert(copy) }
         insert(pages: [copy], at: index + 1, name: String(localized: "Duplicate page"))
     }
 
@@ -652,7 +675,11 @@ final class EditorViewModel {
         } else {
             title = record.name
         }
-        return ShareSource(title: title, pages: sorted, isSample: record.isSampleDocument) { [weak self] in
+        let free = freeFillPages
+        return ShareSource(
+            title: title, pages: sorted, isSample: record.isSampleDocument, documentID: record.id,
+            hasFreeAnswers: sorted.map { !Set($0).isDisjoint(with: free) } ?? !free.isEmpty
+        ) { [weak self] in
             guard let self else { throw ExportProblem.cannotOpen }
             await self.saveNow()
             guard let data = self.snapshot() else { throw ExportProblem.cannotOpen }
@@ -833,6 +860,7 @@ final class EditorViewModel {
     }
 
     private func performSwaps(_ swaps: [PageSwap], name: String) {
+        for swap in swaps where freeFilled.contains(swap.old) { freeFilled.insert(swap.new) }
         perform(name, structural: true, redo: { [self] in
             withPreservedPosition {
                 for swap in swaps {
@@ -945,9 +973,10 @@ final class EditorViewModel {
     }
 
     /// Types the values, places signature and initials, all as one undoable
-    /// step. Returns how many blanks were filled.
+    /// step. Returns how many blanks were filled. `asFreeForm` marks the pages
+    /// as filled with the free first form.
     @discardableResult
-    func applyFill(_ items: [FillItem], signature: UIImage?, initials: UIImage?) -> Int {
+    func applyFill(_ items: [FillItem], signature: UIImage?, initials: UIImage?, asFreeForm: Bool = false) -> Int {
         let chosen = items.filter { $0.isOn && ($0.spot.field.isMark || !$0.value.trimmed.isEmpty) }
         guard !chosen.isEmpty else { return 0 }
 
@@ -991,7 +1020,14 @@ final class EditorViewModel {
         guard filled > 0 else { return 0 }
 
         let structural = plans.contains { $0.newPage != nil }
+        // A redrawn page carries its own mark for good. A page that is typed
+        // on in place gets one, and loses it again if this is undone.
+        for plan in plans {
+            if let newPage = plan.newPage, asFreeForm || freeFilled.contains(plan.oldPage) { freeFilled.insert(newPage) }
+        }
+        let marks = asFreeForm ? plans.filter { $0.newPage == nil && !freeFilled.contains($0.oldPage) }.map(\.oldPage) : []
         perform(String(localized: "Fill form"), structural: structural, redo: { [self] in
+            freeFilled.formUnion(marks)
             let apply = {
                 for plan in plans {
                     if let newPage = plan.newPage {
@@ -1010,6 +1046,7 @@ final class EditorViewModel {
             }
             if structural { withPreservedPosition(apply) } else { apply() }
         }, undo: { [self] in
+            freeFilled.subtract(marks)
             let revert = {
                 for plan in plans.reversed() {
                     let target = plan.newPage ?? plan.oldPage
@@ -1285,10 +1322,22 @@ final class EditorViewModel {
         do {
             record = try await library.persist(document, for: record.id)
         } catch {
+            isSaving = false
             hasUnsavedChanges = true
             toast = .error(String(localized: "Couldn't save: \(error.localizedDescription)"))
+            return
         }
         isSaving = false
+        // Something changed while the file was being written.
+        if hasUnsavedChanges { scheduleSave() }
+    }
+
+    /// Waits until nothing is left to write, before another window takes over.
+    func saveEverything() async {
+        for _ in 0..<100 where hasUnsavedChanges || isSaving {
+            await saveNow()
+            if hasUnsavedChanges || isSaving { try? await Task.sleep(for: .milliseconds(50)) }
+        }
     }
 
     func rename(to newName: String) {
@@ -1305,6 +1354,8 @@ final class EditorViewModel {
             pdfView?.document = restored
             undoStack.removeAll()
             redoStack.removeAll()
+            freeFilled.removeAll()
+            formCache = nil
             thumbnailCache.removeAllObjects()
             pageCount = restored.pageCount
             contentVersion += 1

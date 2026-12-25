@@ -9,6 +9,8 @@ struct LibraryView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(StoreService.self) private var store
+    @Environment(FirstFormOffer.self) private var offer
 
     @State private var query = ""
     @State private var showImporter = false
@@ -32,6 +34,7 @@ struct LibraryView: View {
     struct LockedFile: Identifiable {
         let id = UUID()
         let url: URL
+        var intent: ImportIntent = .open
     }
 
     struct ScanDraft: Identifiable {
@@ -170,11 +173,20 @@ struct LibraryView: View {
             Button("Unlock") {
                 let entered = password
                 password = ""
-                Task { await importLocked(file.url, password: entered) }
+                Task { await importLocked(file, password: entered) }
             }
             Button("Cancel", role: .cancel) { password = "" }
         } message: { file in
             Text("“\(file.url.lastPathComponent)” is protected. Enter its password to import it. Folio stores the unlocked copy.")
+        }
+        .onChange(of: router.lockedURL, initial: true) { _, url in
+            guard let url else { return }
+            router.lockedURL = nil
+            Task {
+                // Let whatever was open finish closing.
+                try? await Task.sleep(for: .milliseconds(500))
+                lockedFile = LockedFile(url: url)
+            }
         }
         .alert("Rename document", isPresented: Binding(
             get: { renaming != nil },
@@ -231,7 +243,7 @@ struct LibraryView: View {
 
     private var actions: some View {
         LazyVGrid(columns: actionColumns, spacing: 12) {
-            tile(String(localized: "Fill & sign"), detail: String(localized: "Folio fills in your details"), symbol: "signature", id: "homeFill") {
+            tile(String(localized: "Fill & sign"), detail: offer.isUnused && !store.isPro ? String(localized: "Your first form is free") : String(localized: "Folio fills in your details"), symbol: "signature", id: "homeFill") {
                 pick(.fill)
             }
             if DocumentScannerView.isSupported {
@@ -393,7 +405,7 @@ struct LibraryView: View {
             do {
                 imported.append(try await library.importFile(at: url))
             } catch LibraryStore.LibraryError.encrypted {
-                lockedFile = LockedFile(url: url)
+                lockedFile = LockedFile(url: url, intent: intent)
             } catch {
                 failures.append(error.localizedDescription)
             }
@@ -402,25 +414,30 @@ struct LibraryView: View {
             toast = .error(failure)
         }
         if imported.count == 1, failures.isEmpty, let record = imported.first {
-            switch intent {
-            case .open: open(record)
-            case .fill: router.openEditor(record.id, intent: .fill)
-            case .share: shareSource = library.shareSource(for: record)
-            }
+            carryOn(with: record, intent: intent)
         } else if imported.count > 1 {
             toast = .success(String(localized: "\(imported.count) documents imported"))
         }
     }
 
-    private func importLocked(_ url: URL, password: String) async {
+    /// On to what the person picked the file for.
+    private func carryOn(with record: DocumentRecord, intent: ImportIntent) {
+        switch intent {
+        case .open: open(record)
+        case .fill: router.openEditor(record.id, intent: .fill)
+        case .share: shareSource = library.shareSource(for: record)
+        }
+    }
+
+    private func importLocked(_ file: LockedFile, password: String) async {
         isImporting = true
         defer { isImporting = false }
         do {
-            let record = try await library.importFile(at: url, password: password)
-            open(record)
+            let record = try await library.importFile(at: file.url, password: password)
+            carryOn(with: record, intent: file.intent)
         } catch LibraryStore.LibraryError.wrongPassword {
             toast = .error(String(localized: "That password didn't work. Try again."))
-            lockedFile = LockedFile(url: url)
+            lockedFile = LockedFile(url: file.url, intent: file.intent)
         } catch {
             toast = .error(error.localizedDescription)
         }

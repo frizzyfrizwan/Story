@@ -34,6 +34,7 @@ struct RootView: View {
         .tint(.accentColor)
         #if DEBUG
         .task {
+            await DemoSeeder.importIfRequested(library: library, router: router, me: me, signatures: signatures)
             await DemoSeeder.seedIfRequested(library: library, settings: settings, router: router, me: me, signatures: signatures, store: store)
         }
         #endif
@@ -48,8 +49,10 @@ struct RootView: View {
             Task {
                 // After the share sheet has gone, never on top of it.
                 try? await Task.sleep(for: .seconds(1.5))
-                requestReview()
+                // Another window may have asked, or a paywall may have opened.
+                guard settings.reviewPromptDue else { return }
                 settings.noteReviewAsked()
+                requestReview()
             }
         }
         .alert("Something went wrong", isPresented: Binding(

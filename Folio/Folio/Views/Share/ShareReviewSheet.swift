@@ -10,6 +10,7 @@ struct ShareReviewSheet: View {
 
     @Environment(StoreService.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(FirstFormOffer.self) private var offer
     @Environment(\.dismiss) private var dismiss
     @State private var showPaywall = false
     @State private var showShare = false
@@ -52,7 +53,9 @@ struct ShareReviewSheet: View {
         .sheet(isPresented: $showPaywall, onDismiss: {
             if mayRemoveAutomatically { model.build() }
         }) {
-            PaywallView(feature: .smartRedact)
+            PaywallView(feature: .smartRedact, waiting: model.chosen.count == 1
+                ? String(localized: "1 detail is chosen in this copy")
+                : String(localized: "\(model.chosen.count) details are chosen in this copy"))
         }
         .sheet(item: $drawingPage) { target in
             BlackoutEditor(model: model, startPage: target.page)
@@ -109,8 +112,13 @@ struct ShareReviewSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Cancel") { model.cancel() }
-                .padding(.top, 6)
+            Button("Cancel") {
+                // While checking there is nothing to go back to.
+                let leaves = model.stage == .checking
+                model.cancel()
+                if leaves { dismiss() }
+            }
+            .padding(.top, 6)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -364,8 +372,15 @@ struct ShareReviewSheet: View {
     private func handOver(_ completed: Bool) {
         showShare = false
         showSave = false
-        guard completed else { return }
-        if !model.source.isSample { settings.noteFinishedExport() }
+        guard model.handOver(completed, settings: settings, offer: offer, isPro: store.isPro) else {
+            #if DEBUG
+            if !completed { TaskLog.note(.copyNotSent) }
+            #endif
+            return
+        }
+        #if DEBUG
+        TaskLog.note(.copySent)
+        #endif
         dismiss()
         onSent()
     }

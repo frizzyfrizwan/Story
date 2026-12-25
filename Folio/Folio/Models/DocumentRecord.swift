@@ -22,7 +22,10 @@ struct DocumentRecord: Identifiable, Codable, Hashable {
     var isSample: Bool?
     /// Blanks left on a form that was started, for the home screen.
     var pendingBlanks: Int?
+    /// Pages holding answers that were added with the free first form.
+    var freeFillPages: [Int]?
 
+    var holdsFreeAnswers: Bool { !(freeFillPages ?? []).isEmpty }
     var isSampleDocument: Bool { isSample == true }
 
     init(
