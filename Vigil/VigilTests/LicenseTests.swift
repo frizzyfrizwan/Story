@@ -181,6 +181,30 @@ final class LicenseTests: XCTestCase {
         XCTAssertEqual(bytes?.count, 32)
     }
 
+    func testEveryProductionPublicKeyIsLoaded() {
+        let hexes = LicenseVerifier.productionPublicKeyHexes
+        XCTAssertEqual(Set(hexes).count, hexes.count, "Each key should be listed once")
+        XCTAssertTrue(hexes.contains(LicenseVerifier.productionPublicKeyHex), "Store orders are signed with this key")
+        XCTAssertTrue(hexes.contains(LicenseVerifier.ownerPublicKeyHex))
+        XCTAssertEqual(LicenseVerifier.production.publicKeys.map(\.rawRepresentation.hexString), hexes)
+    }
+
+    func testVerifierAcceptsAKeySignedByAnyTrustedKey() throws {
+        let second = Curve25519.Signing.PrivateKey()
+        let both = LicenseVerifier(publicKeys: [privateKey.publicKey, second.publicKey])
+        let fromFirst = try issuer.issue(lifetimePayload(email: "first@example.com"))
+        let fromSecond = try LicenseIssuer(privateKey: second).issue(lifetimePayload(email: "second@example.com"))
+        XCTAssertEqual(try both.verify(fromFirst).email, "first@example.com")
+        XCTAssertEqual(try both.verify(fromSecond).email, "second@example.com")
+        XCTAssertThrowsError(try verifier.verify(fromSecond)) { error in
+            XCTAssertEqual(self.licenseError(from: error), .badSignature)
+        }
+        let stranger = try LicenseIssuer(privateKey: Curve25519.Signing.PrivateKey()).issue(lifetimePayload())
+        XCTAssertThrowsError(try both.verify(stranger)) { error in
+            XCTAssertEqual(self.licenseError(from: error), .badSignature)
+        }
+    }
+
     // MARK: - LicenseManager
 
     private func makeManager() -> LicenseManager {

@@ -30,15 +30,32 @@ enum LicenseError: LocalizedError, Equatable {
 }
 
 struct LicenseVerifier {
-    let publicKey: Curve25519.Signing.PublicKey
+    /// A licence is valid when any one of these keys signed it.
+    let publicKeys: [Curve25519.Signing.PublicKey]
 
-    /// Public key matching the private key used to issue production licences.
+    init(publicKeys: [Curve25519.Signing.PublicKey]) {
+        self.publicKeys = publicKeys
+    }
+
+    init(publicKey: Curve25519.Signing.PublicKey) {
+        self.init(publicKeys: [publicKey])
+    }
+
+    /// Public key matching the private key the fulfilment worker signs store orders with.
     static let productionPublicKeyHex = "66fb5b83a43d3d1d28d0c965690d233aa617ab0b6d6290be99642b7f31f2fb8d"
 
+    /// Public key for licences the owner issues by hand with `Tools/make-license.swift` (added 2026-12-25).
+    static let ownerPublicKeyHex = "81a95869d17e068f86793e33ced3f5aa76336df8df3cef8c591884c1003ee4a7"
+
+    /// Every key a shipped build accepts. Add a key here to rotate; remove one only to revoke every licence it signed.
+    static let productionPublicKeyHexes = [productionPublicKeyHex, ownerPublicKeyHex]
+
     static let production: LicenseVerifier = {
-        let bytes = Data(hex: productionPublicKeyHex) ?? Data()
-        let key = (try? Curve25519.Signing.PublicKey(rawRepresentation: bytes)) ?? Curve25519.Signing.PrivateKey().publicKey
-        return LicenseVerifier(publicKey: key)
+        let keys = productionPublicKeyHexes.compactMap { hex in
+            Data(hex: hex).flatMap { try? Curve25519.Signing.PublicKey(rawRepresentation: $0) }
+        }
+        // With no usable key, fall back to a throwaway one so that nothing verifies.
+        return LicenseVerifier(publicKeys: keys.isEmpty ? [Curve25519.Signing.PrivateKey().publicKey] : keys)
     }()
 
     func verify(_ key: String, now: Date = Date()) throws -> LicensePayload {
@@ -48,7 +65,7 @@ struct LicenseVerifier {
         let parts = body.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2, let payloadData = Data(base64URL: parts[0]), let signature = Data(base64URL: parts[1]) else { throw LicenseError.malformed }
         guard signature.count == 64 else { throw LicenseError.malformed }
-        guard publicKey.isValidSignature(signature, for: payloadData) else { throw LicenseError.badSignature }
+        guard publicKeys.contains(where: { $0.isValidSignature(signature, for: payloadData) }) else { throw LicenseError.badSignature }
         guard let payload = try? JSONDecoder().decode(LicensePayload.self, from: payloadData) else { throw LicenseError.malformed }
         if let expiry = payload.expiryDate, expiry < now { throw LicenseError.expired(expiry) }
         return payload
