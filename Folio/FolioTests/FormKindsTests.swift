@@ -179,6 +179,24 @@ final class FormKindsTests: XCTestCase {
         XCTAssertEqual(brief.kind, "Rental application")
     }
 
+    /// The lines of a Chinese form are often read as 一 or a dash.
+    func testAPhotoOfAChineseFormKeepsItsBlanks() async throws {
+        XCTAssertEqual(FormDetector.withoutReadLines("姓名:一"), "姓名: ")
+        XCTAssertEqual(FormDetector.withoutReadLines("姓名: — 电话: 一一"), "姓名:   电话:   ")
+        XCTAssertEqual(FormDetector.withoutReadLines("— 工作单位:"), "  工作单位:")
+        XCTAssertEqual(FormDetector.withoutReadLines("地址: 解放路一号"), "地址: 解放路一号")
+        XCTAssertEqual(FormDetector.withoutReadLines("Phone: 415-555-0182"), "Phone: 415-555-0182")
+
+        let paper = try XCTUnwrap(DemoSeeder.paperCopy(of: SampleForm.chinese()))
+        let spots = await (try model(paper)).detectFormFields()
+        let fields = Set(spots.map(\.field))
+        for field in [ProfileField.fullName, .phone, .email, .address, .dateOfBirth, .company, .signature] {
+            XCTAssertTrue(fields.contains(field), "Missing \(field): \(spots.map(\.label))")
+        }
+        XCTAssertTrue(spots.allSatisfy { FormRoles(spots: spots).owner(of: $0) != .someoneElse })
+        XCTAssertFalse(spots.contains { $0.label.contains("经办") || $0.label.contains("审核") })
+    }
+
     func testASignedPhotoIsStillRecognizedAsSigned() async throws {
         let form = SampleForm.english()
         let first = try await model(form)

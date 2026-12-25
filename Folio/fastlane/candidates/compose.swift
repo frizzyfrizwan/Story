@@ -27,24 +27,35 @@ struct Shot {
 func say(_ english: String, _ chinese: String) -> String { isChinese ? chinese : english }
 func area(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> CGRect { CGRect(x: x, y: y, width: width, height: height) }
 
+// Where the interesting part of each capture is: large enough to read in
+// search results, and never through the middle of a sentence.
+let page = isPad ? area(0.084, 0.342, 0.797, 0.415) : area(0.08, 0.338, 0.805, 0.27)
+
 let shots: [Shot] = [
     Shot(name: "1-fill", title: say("Fill the blanks\nin your form", "填好表格里的空白处"), note: nil, panels: [
-        Panel(file: "store-1-before", crop: isPad ? area(0.02, 0.16, 0.9, 0.42) : area(0.07, 0.245, 0.77, 0.275), tag: say("Before", "填写前")),
-        Panel(file: "store-1-after", crop: isPad ? area(0.02, 0.16, 0.9, 0.42) : area(0.07, 0.245, 0.77, 0.275), tag: say("After", "填写后")),
+        Panel(file: "store-1-before", crop: page, tag: say("Before", "填写前")),
+        Panel(file: "store-1-after", crop: page, tag: say("After", "填写后")),
     ]),
-    Shot(name: "2-sign", title: say("Sign on the right line", "签在正确的位置"),
-         note: say("The landlord’s line is left for the landlord.", "房东的签名处留给房东本人。"), panels: [Panel(file: "store-2-sign")]),
-    Shot(name: "3-check", title: say("Check before you share", "发送前先检查"),
-         note: say("Blacking out numbers for you is part of Folio Pro.\nDrawing your own boxes is free.", "自动遮盖号码属于 Folio Pro 功能，自己画框遮盖免费。"), panels: [
-        Panel(file: "store-3-check", crop: area(0, 0.07, 1, 0.45)),
-        Panel(file: "store-3-copy", crop: area(0, 0.07, 1, 0.45)),
+    Shot(name: "2-sign", title: say("Sign on\nthe right line", "签在正确的位置"),
+         note: say("The landlord’s line is left for the landlord.", "房东的签名处留给房东本人。"), panels: [
+        Panel(file: "store-2-sign", crop: isPad ? area(0.15, 0.3, 0.7, 0.3) : area(0.11, 0.25, 0.76, 0.25)),
+        Panel(file: "store-2-sign", crop: isPad ? area(0.15, 0.6, 0.7, 0.16) : area(0, 0.785, 1, 0.165)),
     ]),
-    Shot(name: "4-paper", title: say("Start with a paper form", "纸质表格也能填"), note: nil, panels: [
-        Panel(file: "store-4-paper", crop: area(0, 0.2, 1, 0.4), tag: say("Your scan", "扫描的纸质表格")),
-        Panel(file: "store-4-suggestions", crop: area(0, 0.2, 1, 0.4), tag: say("Folio’s suggestions", "Folio 的填写建议")),
+    Shot(name: "3-check", title: say("Check before\nyou share", "发送前先检查"),
+         note: say("Folio Pro blacks these out for you.\nDrawing your own boxes is free.", "Folio Pro 可自动遮盖这些号码，自己画框遮盖免费。"), panels: [
+        Panel(file: "store-3-check", crop: isPad ? area(0.15, 0.29, 0.7, 0.26) : area(0, 0.17, 1, isChinese ? 0.285 : 0.345), tag: say("What Folio found", "Folio 找到的内容")),
+        Panel(file: "store-3-copy", crop: isPad ? area(0.15, 0.3, 0.7, 0.26) : area(0.07, 0.375, 0.85, 0.265), tag: say("The copy you send", "你发送的副本")),
     ]),
-    Shot(name: "5-copy", title: say("Save a finished copy", "保存完成的副本"),
-         note: say("Your original file isn’t changed.", "原文件不会改变。"), panels: [Panel(file: "store-5-copy")]),
+    Shot(name: "4-paper", title: say("Start with\na paper form", "纸质表格也能填"), note: nil, panels: [
+        Panel(file: "store-4-paper", crop: isPad ? area(0, 0.13, 1, 0.6) : area(0.03, 0.215, 0.94, isChinese ? 0.36 : 0.378), tag: say("Your scan", "扫描的纸质表格")),
+        Panel(file: "store-4-suggestions", crop: isPad ? area(0.15, 0.28, 0.7, 0.36) : area(0.1, 0.318, 0.77, isChinese ? 0.24 : 0.25), tag: say("Folio’s suggestions", "Folio 的填写建议")),
+    ]),
+    Shot(name: "5-copy", title: say("Save a\nfinished copy", "保存完成的副本"),
+         note: say("Your original isn’t changed.", "原文件不会改变。"), panels: [
+        Panel(file: "store-5-copy", crop: isPad ? area(0.222, 0.642, 0.556, 0.056) : area(0, 0.812, 1, 0.082)),
+        Panel(file: "store-5-reopened", crop: isPad ? area(0.25, 0.125, 0.61, 0.49) : area(0.08, 0.27, 0.82, 0.325),
+              tag: say("The saved copy, opened in another app", "用另一个 App 打开保存的副本")),
+    ]),
 ]
 
 let paper = isDark ? NSColor(white: 0.09, alpha: 1) : NSColor(red: 0.945, green: 0.945, blue: 0.96, alpha: 1)
@@ -76,23 +87,28 @@ for shot in shots {
     context.setFillColor(paper.cgColor)
     context.fill(CGRect(origin: .zero, size: canvas))
 
-    var top = draw(words(shot.title, size: (isPad ? 84 : 108) * unit, weight: .bold, color: ink), top: 110 * unit, width: canvas.width - 100 * unit)
+    var top = draw(words(isPad ? shot.title.replacingOccurrences(of: "\n", with: " ") : shot.title, size: (isPad ? 88 : isChinese ? 128 : 150) * unit, weight: .bold, color: ink), top: 110 * unit, width: canvas.width - 100 * unit)
     if let note = shot.note {
         top = draw(words(note, size: (isPad ? 32 : 42) * unit, weight: .regular, color: quiet), top: top + 24 * unit, width: canvas.width - 140 * unit)
     }
     top += (isPad ? 50 : 70) * unit
 
-    let bottom = 70 * unit, gap = (isPad ? 40 : 54) * unit, side = 70 * unit
-    let room = (canvas.height - top - bottom - gap * CGFloat(shot.panels.count - 1)) / CGFloat(shot.panels.count)
-    for panel in shot.panels {
+    let side = 70 * unit, gap = (isPad ? 40 : 54) * unit
+    let cuts = shot.panels.map { panel in
         let file = source.appendingPathComponent(panel.file + ".png")
         guard let image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fatalError("Missing \(file.path)") }
         let full = CGSize(width: image.width, height: image.height)
-        let cut = image.cropping(to: CGRect(x: panel.crop.minX * full.width, y: panel.crop.minY * full.height,
-                                            width: panel.crop.width * full.width, height: panel.crop.height * full.height).integral)!
-        let tagHeight = panel.tag == nil ? 0 : 66 * unit
-        let scale = min((canvas.width - side * 2) / CGFloat(cut.width), (room - tagHeight) / CGFloat(cut.height))
-        let size = CGSize(width: CGFloat(cut.width) * scale, height: CGFloat(cut.height) * scale)
+        return image.cropping(to: CGRect(x: panel.crop.minX * full.width, y: panel.crop.minY * full.height,
+                                         width: panel.crop.width * full.width, height: panel.crop.height * full.height).integral)!
+    }
+    let tags = shot.panels.map { $0.tag == nil ? 0 : 66 * unit }
+    let room = canvas.height - top - 70 * unit - gap * CGFloat(cuts.count - 1) - tags.reduce(0, +)
+    // As wide as the canvas allows, or less when the height runs out.
+    let tall = cuts.map { CGFloat($0.height) / CGFloat($0.width) }.reduce(0, +)
+    let width = min(canvas.width - side * 2, room / tall)
+    top += max(0, room - width * tall) * 0.4
+    for (panel, (cut, tagHeight)) in zip(shot.panels, zip(cuts, tags)) {
+        let size = CGSize(width: width, height: width * CGFloat(cut.height) / CGFloat(cut.width))
         if let tag = panel.tag {
             words(tag, size: 44 * unit, weight: .semibold, color: quiet, centered: false)
                 .draw(at: CGPoint(x: (canvas.width - size.width) / 2 + 8 * unit, y: canvas.height - top - 58 * unit))
@@ -108,7 +124,7 @@ for shot in shots {
         context.setStrokeColor(edge.cgColor)
         context.setLineWidth(3 * unit)
         context.strokePath()
-        top += room + gap
+        top += tagHeight + size.height + gap
     }
 
     let bitmap = NSBitmapImageRep(cgImage: context.makeImage()!)

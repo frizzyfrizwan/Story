@@ -547,34 +547,36 @@ struct FillPagePreview: View {
         let rect = item.spot.rect
         // Small blanks get a taller box, growing up from the line.
         let extra = max(0, 14 - rect.height * scale)
-        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale - extra, width: max(rect.width * scale, 24), height: rect.height * scale + extra)
+        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale - extra, width: max(rect.width * scale, 6), height: rect.height * scale + extra)
         let color: Color = item.isOn ? .accentColor : (item.owner == .mine ? .orange : .gray)
         Button {
             editing = item.id
         } label: {
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 3)
-                    .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
-                    .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
-                if showAnswers, item.isOn {
-                    if item.spot.field.isMark, let image = markImage(item.spot.field) {
-                        // Exactly where adding puts it, not an impression of it.
-                        let mark = FormFiller.markRect(for: image, in: rect, isInitials: item.spot.field == .initials, pageBounds: CGRect(origin: .zero, size: pageSize))
-                        Image(uiImage: image).resizable()
-                            .frame(width: mark.width * scale, height: mark.height * scale)
-                            .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale + extra)
-                    } else {
-                        let font = FormFiller.font(for: item.value, in: rect)
-                        Text(item.value)
-                            .font(Font(font.withSize(font.pointSize * scale)))
-                            .foregroundStyle(Color(uiColor: FormFiller.inkColor))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale + extra)
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
+                .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                .frame(width: frame.width, height: frame.height)
+                .overlay(alignment: .topLeading) {
+                    if showAnswers, item.isOn {
+                        if item.spot.field.isMark, let image = markImage(item.spot.field) {
+                            // Exactly where adding puts it, not an impression of it.
+                            let mark = FormFiller.markRect(for: image, in: rect, isInitials: item.spot.field == .initials, pageBounds: CGRect(origin: .zero, size: pageSize))
+                            Image(uiImage: image).resizable()
+                                .frame(width: mark.width * scale, height: mark.height * scale)
+                                .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale + extra)
+                        } else {
+                            let font = FormFiller.font(for: item.value, in: rect)
+                            Text(item.value)
+                                .font(Font(font.withSize(font.pointSize * scale)))
+                                .foregroundStyle(Color(uiColor: FormFiller.inkColor))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale + extra)
+                        }
                     }
                 }
-            }
-            .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+                // Easier to tap than it is wide, without drawing over the next blank.
+                .contentShape(Rectangle().inset(by: -5))
         }
         .buttonStyle(.plain)
         .offset(x: frame.minX, y: frame.minY)

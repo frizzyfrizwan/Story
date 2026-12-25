@@ -769,6 +769,20 @@ enum FormDetector {
         }
     }
 
+    /// A printed line to write on is often read as a dash, or as 一, the
+    /// Chinese one. Left in, the blank would look filled in. Spaces of the
+    /// same length keep everything else in its place.
+    static func withoutReadLines(_ text: String) -> String {
+        let marks = "[一ー—–-]+"
+        return ["(?<=:) *\(marks)(?= *$| +[^ :]*:)", "^\(marks) +(?=[^ ])"].reduce(text) { text, pattern in
+            var result = text
+            while let range = result.range(of: pattern, options: .regularExpression) {
+                result.replaceSubrange(range, with: String(repeating: " ", count: result[range].utf16.count))
+            }
+            return result
+        }
+    }
+
     /// Text lines from OCR on a page that has no text layer.
     static func ocrLines(_ recognized: [RecognizedLine], pageBounds: CGRect) -> [PageTextLine] {
         recognized.map { line in
@@ -779,7 +793,7 @@ enum FormDetector {
                 height: line.box.height * pageBounds.height
             )
             let count = CGFloat(max(1, (line.text as NSString).length))
-            return PageTextLine(text: line.text.foldingWidth, rect: rect) { sub in
+            return PageTextLine(text: withoutReadLines(line.text.foldingWidth), rect: rect) { sub in
                 CGRect(
                     x: rect.minX + rect.width * CGFloat(sub.location) / count,
                     y: rect.minY,

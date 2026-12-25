@@ -117,6 +117,43 @@ final class StoreImageTests: XCTestCase {
         app.buttons["makeCopy"].tap()
         XCTAssertTrue(app.buttons["shareCopy"].waitForExistence(timeout: 90))
         snapshot("5-copy", app, wait: 3)
+
+        // Saved, then opened again in Apple's own app.
+        app.buttons[isChinese ? "保存到“文件”" : "Save to Files"].firstMatch.tap()
+        let save = app.buttons[isChinese ? "存储" : "Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 30))
+        // Folio's own screen closes once the file is really there.
+        let done = app.buttons["shareCopy"], replace = app.buttons[isChinese ? "替换" : "Replace"].firstMatch
+        for _ in 0..<12 where done.exists {
+            if replace.exists { replace.tap() } else if save.exists, save.isHittable { save.tap() }
+            if done.waitForNonExistence(timeout: 4) { break }
+        }
+        XCTAssertFalse(done.exists)
+        let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+        files.launchArguments = isChinese ? ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] : ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        files.launch()
+        let saved = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", formName, formName)).firstMatch
+        let browse = files.buttons[isChinese ? "浏览" : "Browse"].firstMatch
+        if browse.waitForExistence(timeout: 10), !saved.exists { browse.tap() }
+        for place in ["On My i", "我的 i", "Folio"] where !saved.waitForExistence(timeout: 3) {
+            let folder = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", place, place)).firstMatch
+            if folder.exists { folder.tap() }
+        }
+        if !saved.waitForExistence(timeout: 10) { print("TREE \(files.debugDescription)") }
+        XCTAssertTrue(saved.exists)
+        saved.tap()
+        // iOS 27 opens it in Preview, so the whole screen is captured.
+        let preview = XCUIApplication(bundleIdentifier: "com.apple.Preview")
+        let banner = preview.buttons.matching(NSPredicate(format: "label IN {'Close', 'Dismiss', '关闭'} OR identifier CONTAINS[c] 'close'")).firstMatch
+        if preview.wait(for: .runningForeground, timeout: 10), banner.waitForExistence(timeout: 5) { banner.tap() }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 4))
+        print("PREVIEW \(preview.buttons.allElementsBoundByIndex.map { $0.label + "|" + $0.identifier })")
+        let reopened = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        reopened.name = "store-5-reopened"
+        reopened.lifetime = .keepAlways
+        add(reopened)
+        preview.terminate()
+        files.terminate()
     }
 
     /// 2: the preview on the page, with the other party's line left alone.
