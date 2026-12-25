@@ -178,6 +178,50 @@ final class FirstFormUITests: XCTestCase {
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
     }
 
+    /// The wrong form first: the offer moves to another one once, the first
+    /// keeps its answers, and a third form says how to free the offer up.
+    func testTheFreeFormCanMoveOnceAndThenSaysWhatToDo() {
+        var app = launch(["-fixture-reset", "-fixture-details", "-fixture-import", "Rental application"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
+        app.buttons["Fill it for me"].tap()
+        addAnswers(app)
+        // The answers are on disk a moment later.
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 4))
+        app.terminate()
+
+        app = launch(["-fixture-import", "Lease renewal"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.staticTexts["fillOffer"].label, "Your free form was started on “Rental application”.")
+        app.buttons["fillApply"].tap()
+        let move = app.buttons["Use it here"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 10))
+        snapshot("28-move-the-free-form", app)
+        move.tap()
+        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
+        XCTAssertTrue(sign.waitForExistence(timeout: 10), "Moving the offer doesn't skip the question about signing")
+        sign.tap()
+        XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 4))
+        app.terminate()
+
+        app = launch([])
+        XCTAssertTrue(app.buttons["homeFill"].waitForExistence(timeout: 20))
+        XCTAssertFalse(text("Your first form is free", in: app).exists, "Home doesn't promise what the next form can't have")
+        XCTAssertTrue(text("Rental application", in: app).exists)
+        app.terminate()
+
+        app = launch(["-fixture-import", "Parking permit"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["fillOffer"].label.contains("Restore the original of one of them"))
+        snapshot("29-free-form-on-two", app)
+        app.buttons["fillApply"].tap()
+        XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
+    }
+
     /// Someone with nothing saved: the form can be typed in directly.
     func testAFormCanBeFilledWithoutSavingAnyDetails() {
         let app = launch(["-fixture-reset", "-fixture-import", "Rental application"])
