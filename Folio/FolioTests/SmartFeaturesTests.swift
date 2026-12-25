@@ -57,6 +57,9 @@ final class FormDetectorTests: XCTestCase {
         XCTAssertTrue(FormDetector.isBlankTail(": ________"))
         XCTAssertTrue(FormDetector.isBlankTail(":"))
         XCTAssertTrue(FormDetector.isBlankTail(" ______"))
+        XCTAssertTrue(FormDetector.isBlankTail(": x________"))
+        XCTAssertTrue(FormDetector.isBlankTail(": X ________"))
+        XCTAssertFalse(FormDetector.isBlankTail(": Max ________"))
         XCTAssertFalse(FormDetector.isBlankTail(": Jane Appleseed"))
         XCTAssertFalse(FormDetector.isBlankTail(" will appear on the lease"))
     }

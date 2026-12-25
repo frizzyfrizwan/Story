@@ -2,8 +2,8 @@ import PDFKit
 import XCTest
 @testable import Folio
 
-/// Answers stand on the line the way handwriting does, at the height of the
-/// printed label, whatever size the form is printed in.
+/// Answers stand just above the line, at the height of the printed label,
+/// whatever size the form is printed in.
 @MainActor
 final class AnswerPlacementTests: XCTestCase {
     func testAnswersStandOnTheLine() throws {
@@ -21,7 +21,31 @@ final class AnswerPlacementTests: XCTestCase {
                     page.addAnnotation(answer)
                     let gap = baseline - (try XCTUnwrap(lowestInk(on: page)))
                     page.removeAnnotation(answer)
-                    XCTAssertEqual(gap, 0.3, accuracy: 0.95, "\(text) \(label.fontName) \(size)")
+                    XCTAssertEqual(gap, 2.1, accuracy: 1.1, "\(text) \(label.fontName) \(size)")
+                }
+            }
+        }
+    }
+
+    /// Someone who gets the copy can search it, and so can the check before
+    /// sharing. iOS 17 weaves text on the same line together.
+    func testAnswersStaySearchableOverTheLine() throws {
+        for size in [8, 9, 10, 11, 12, 14] as [CGFloat] {
+            for label in [UIFont.systemFont(ofSize: size), try XCTUnwrap(UIFont(name: "Helvetica", size: size)), try XCTUnwrap(UIFont(name: "TimesNewRomanPSMT", size: size))] {
+                for answer in ["Jane Appleseed", "415-55-0182"] {
+                    let page = try XCTUnwrap(PDFDocument(data: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 400)).pdfData { context in
+                        context.beginPage()
+                        for row in 0..<3 {
+                            NSAttributedString(string: "Full name: ______________________", attributes: [.font: label])
+                                .draw(at: CGPoint(x: 60, y: 120 + CGFloat(row) * 24))
+                        }
+                    })?.page(at: 0))
+                    let spots = FormDetector.detect(on: page, pageIndex: 0, lines: FormDetector.textLines(on: page))
+                    for spot in spots { page.addAnnotation(FormFiller.textAnnotation(answer, in: spot.rect, visible: page.bounds(for: .cropBox))) }
+                    let copy = PDFDocument()
+                    copy.insert(try XCTUnwrap(PDFService.flatten(page: page)), at: 0)
+                    let reopened = try XCTUnwrap(copy.dataRepresentation().flatMap(PDFDocument.init(data:)))
+                    XCTAssertEqual(reopened.findString(answer, withOptions: []).count, spots.count, "\(answer) \(label.fontName) \(size)")
                 }
             }
         }

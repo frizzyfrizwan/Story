@@ -245,7 +245,14 @@ enum FormDetector {
             }
         spots += flat
         let headings = sectionHeadings(in: lines)
-        return refine(spots).map { spot in
+        let printed = page.hasText ? lines.filter { !$0.text.contains("__") && labelMatches(in: $0.text).isEmpty }.map(\.rect) : []
+        let display = PageGeometry(page: page)
+        let unsigned = refine(spots).filter { spot in
+            guard spot.field.isMark else { return true }
+            let shown: (CGRect) -> CGRect = { geometry == nil ? display.displayRect($0) : $0 }
+            return !SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown))
+        }
+        return unsigned.map { spot in
             var placed = spot
             placed.section = party(at: spot.rect, headings: headings)
             return placed
@@ -555,9 +562,11 @@ enum FormDetector {
     }
 
     /// What follows a label must look like a blank: a colon and/or a rule,
-    /// nothing written in yet.
+    /// nothing written in yet. An "x" in front of the rule shows where to
+    /// sign and isn't an answer.
     static func isBlankTail(_ tail: String) -> Bool {
         let trimmed = tail.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "^([: ]*)[xX×] ?(?=_{4})", with: "$1", options: .regularExpression)
         let introduced = trimmed.hasPrefix(":") || trimmed.hasPrefix("_")
         guard introduced else { return false }
         let leftover = trimmed.filter { !":_.-–—/ \t\n\r".contains($0) }
@@ -690,11 +699,13 @@ enum FormFiller {
         let font = EditorViewModel.textFont(size: size, bold: false, for: text)
         let anchor = CGRect(x: rect.minX + 2, y: rect.minY, width: rect.width, height: max(rect.height, font.lineHeight))
         var bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, visible: visible)
-        // The letters stand where the printed label's do, about a fifth of
-        // the way up its line, instead of hanging from the top of it. PDFKit
-        // starts drawing a little below the top edge of a note, further down
-        // for a Chinese font.
-        let baseline = rect.minY + min(rect.height, 18) * 0.21 + 0.3
+        // The letters stand just above the line, at about the height of the
+        // printed label. Two points of air keep the line out of the tails of
+        // "g" and "y". They also keep iOS 17 from reading the answer and the
+        // underscores as one word, which nobody could search for or check.
+        // PDFKit starts drawing a little below the top edge of a note, and
+        // further down for a Chinese font.
+        let baseline = rect.minY + min(rect.height, 18) * 0.21 + 2.1
         let inset = text.containsChinese ? size * 0.1 + 2.8 : 2.2
         bounds.origin.y = baseline + font.ascender + inset - bounds.height
         let annotation = PDFAnnotation(bounds: bounds, forType: .freeText, withProperties: nil)

@@ -122,6 +122,23 @@ final class SafetyScannerTests: XCTestCase {
         XCTAssertTrue(report.hidden.isEmpty)
     }
 
+    /// Other apps type right on the line, and then the underscores can end up
+    /// between the digits.
+    func testFindsNumbersWovenIntoTheLineTheyStandOn() throws {
+        let font = UIFont.systemFont(ofSize: 11)
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: PDFService.letterSize)).pdfData { context in
+            context.beginPage()
+            ("Social Security number: ______________________" as NSString).draw(at: CGPoint(x: 64, y: 120), withAttributes: [.font: font])
+            ("123-45-6789" as NSString).draw(at: CGPoint(x: 196, y: 120), withAttributes: [.font: font])
+            ("Email: jane_doe@example.com" as NSString).draw(at: CGPoint(x: 64, y: 180), withAttributes: [.font: font])
+        }
+        let report = scanner.scan(try XCTUnwrap(PDFDocument(data: data)))
+        let number = try XCTUnwrap(report.highRisk.first, "\(report.candidates.map(\.text))")
+        XCTAssertTrue(number.text.contains("123-45-6789"), number.text)
+        XCTAssertTrue(number.bounds.intersects(CGRect(x: 196, y: 792 - 134, width: 60, height: 14)), "\(number.bounds)")
+        XCTAssertTrue(report.contact.contains { $0.text == "jane_doe@example.com" }, "An underscore that belongs there stays")
+    }
+
     func testFindsValuesTypedIntoNotes() throws {
         let document = Fixture.document(["Payment details"])
         let page = try XCTUnwrap(document.page(at: 0))
