@@ -25,7 +25,7 @@ final class StoreKitSessionTests: XCTestCase {
     }
 
     private func liveStore() async -> StoreService {
-        let store = StoreService(backend: LiveStoreBackend(), loadTimeout: .seconds(60))
+        let store = StoreService(backend: LiveStoreBackend(), loadTimeout: .seconds(60), defaults: .fresh())
         store.debugUnlock = false
         await store.start()
         return store
@@ -106,6 +106,58 @@ final class StoreKitSessionTests: XCTestCase {
         }
         XCTAssertFalse(store.isPro)
         XCTAssertEqual(store.entitlement, .refunded)
+    }
+
+    /// Lifetime is worth the same whatever happens to a yearly plan.
+    func testLifetimeStaysWhenTheYearlyPlanEnds() async throws {
+        let store = try await cleanStore()
+        let yearly = try await boundedPurchase(.yearly, on: store)
+        XCTAssertEqual(yearly, .success)
+        XCTAssertTrue(store.yearlyWillRenew)
+        let lifetime = try await boundedPurchase(.lifetime, on: store)
+        XCTAssertEqual(lifetime, .success)
+        XCTAssertEqual(store.entitlement, .lifetime)
+        XCTAssertTrue(store.yearlyWillRenew, "Buying Lifetime doesn't cancel the subscription")
+        try session.expireSubscription(productIdentifier: StoreService.ProductID.yearly.rawValue)
+        try await Task.sleep(for: .seconds(1))
+        await store.refreshEntitlements()
+        XCTAssertEqual(store.entitlement, .lifetime)
+        XCTAssertTrue(store.isPro)
+    }
+
+    /// Someone who already paid opens Folio with no connection.
+    func testAnOwnerWithoutAConnectionKeepsPro() async throws {
+        let first = try await cleanStore()
+        let outcome = try await boundedPurchase(.lifetime, on: first)
+        XCTAssertEqual(outcome, .success)
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
+        let offline = await liveStore()
+        if offline.loadState == .loaded { throw XCTSkip("This local StoreKit session ignores the simulated network error.") }
+        XCTAssertTrue(offline.isPro)
+        XCTAssertEqual(offline.entitlement, .lifetime)
+    }
+
+    /// The App Store refuses, or its receipt doesn't check out: no Pro, and
+    /// no word of success.
+    func testAFailedOrUnprovenPurchaseUnlocksNothing() async throws {
+        let store = try await cleanStore()
+        try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .purchase)
+        let refused = try await boundedPurchase(.lifetime, on: store)
+        if refused == .success { throw XCTSkip("This local StoreKit session ignores the simulated purchase error.") }
+        guard case .failed = refused else { return XCTFail("\(refused)") }
+        XCTAssertFalse(store.isPro)
+        try await session.setSimulatedError(nil, forAPI: .purchase)
+
+        try await session.setSimulatedError(.verification(.invalidSignature), forAPI: .verification)
+        let unproven = try await boundedPurchase(.lifetime, on: store)
+        try await session.setSimulatedError(nil, forAPI: .verification)
+        if unproven == .success { throw XCTSkip("This local StoreKit session ignores the simulated verification error.") }
+        // iOS 17 refuses the purchase outright. Either way: no Pro.
+        switch unproven {
+        case .unverified, .failed: break
+        default: XCTFail("\(unproven)")
+        }
+        XCTAssertFalse(store.isPro)
     }
 
     /// Ask to Buy: the purchase waits for a parent, then Pro arrives by itself.

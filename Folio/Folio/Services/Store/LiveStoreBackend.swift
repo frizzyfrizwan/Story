@@ -85,6 +85,21 @@ final class LiveStoreBackend: StoreBackend {
         return lapsed
     }
 
+    /// Read from the subscription itself. When that can't be read, a yearly
+    /// plan in the list of what this account owns counts as still on.
+    func yearlyWillRenew() async -> Bool {
+        if let statuses = try? await products[.yearly]?.subscription?.status, !statuses.isEmpty {
+            return statuses.contains { status in
+                guard [.subscribed, .inGracePeriod].contains(status.state), case .verified(let renewal) = status.renewalInfo else { return false }
+                return renewal.willAutoRenew
+            }
+        }
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let transaction) = result, transaction.productID == StoreService.ProductID.yearly.rawValue { return true }
+        }
+        return false
+    }
+
     /// The window the person is looking at, or any of Folio's windows.
     static func purchaseScene() -> UIScene? {
         let scenes = UIApplication.shared.connectedScenes.filter { $0 is UIWindowScene }

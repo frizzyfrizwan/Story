@@ -70,7 +70,9 @@ struct SignaturePickerSheet: View {
                     }
                 }
             }
-            .sheet(isPresented: $showPaywall) {
+            .sheet(isPresented: $showPaywall, onDismiss: {
+                if store.isPro { showPad = true }
+            }) {
                 PaywallView(feature: .signatureVault)
             }
             .alert("Couldn't save signature", isPresented: Binding(

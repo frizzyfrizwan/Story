@@ -22,20 +22,38 @@ enum ProFeature: String, CaseIterable, Identifiable {
         }
     }
 
-    var detail: String {
+    /// The paywall's first line: the thing the person just asked for.
+    var headline: String {
         switch self {
-        case .fillForMe:
-            return String(localized: "Folio looks for the blanks on a form and puts your saved details in them. You check every answer before anything is added.")
-        case .askFolio:
-            return String(localized: "Say what you want, like “sign page 3 and black out my account number”. Folio shows you its plan first.")
-        case .ocrScan:
-            return String(localized: "Scans get an invisible text layer, so you can search, select and copy them.")
-        case .recognizeText:
-            return String(localized: "Give an image-only PDF real text, read on your device.")
-        case .smartRedact:
-            return String(localized: "Folio looks for ID, card, account and phone numbers and emails. You choose what to black out for good.")
-        case .signatureVault:
-            return String(localized: "Keep more than one signature or set of initials, ready to place.")
+        case .fillForMe: return String(localized: "Fill your next form")
+        case .askFolio: return String(localized: "Tell Folio what to do")
+        case .ocrScan: return String(localized: "Find a word in your scan")
+        case .recognizeText: return String(localized: "Find a word in this document")
+        case .smartRedact: return String(localized: "Review private details before sharing")
+        case .signatureVault: return String(localized: "Keep more than one signature")
+        }
+    }
+
+    var pitch: String {
+        switch self {
+        case .fillForMe: return String(localized: "Reuse your details, review each answer and sign when you're ready.")
+        case .askFolio: return String(localized: "Say “sign page 3” or “delete the last page”. Folio shows you the steps before it does them.")
+        case .ocrScan: return String(localized: "Add searchable text while keeping the scanned page.")
+        case .recognizeText: return String(localized: "Add searchable text while keeping the pages as they look.")
+        case .smartRedact: return String(localized: "Choose which detected details to remove from the copy.")
+        case .signatureVault: return String(localized: "Save another signature or a set of initials, ready to place.")
+        }
+    }
+
+    /// The way on without paying, in the words of the job at hand.
+    var freeWay: String {
+        switch self {
+        case .fillForMe: return String(localized: "Keep filling by hand")
+        case .askFolio: return String(localized: "Keep editing by hand")
+        case .ocrScan: return String(localized: "Keep the scan as it is")
+        case .recognizeText: return String(localized: "Keep the document as it is")
+        case .smartRedact: return String(localized: "Black things out by hand")
+        case .signatureVault: return String(localized: "Use the one I have")
         }
     }
 

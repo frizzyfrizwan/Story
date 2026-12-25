@@ -59,6 +59,17 @@ struct SettingsView: View {
                     .disabled(store.isRestoring)
                     if store.isPro, case .yearly = store.entitlement {
                         Link("Manage subscription", destination: SupportConfig.manageSubscriptions)
+                        Button("Pay once instead") { showPaywall = true }
+                            .accessibilityIdentifier("settingsLifetime")
+                    }
+                    if store.entitlement == .lifetime, store.yearlyWillRenew {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Your yearly plan is still on and will charge again. You own Lifetime, so you can cancel it.", systemImage: "exclamationmark.triangle")
+                                .font(.footnote)
+                            Link("Manage subscription", destination: SupportConfig.manageSubscriptions)
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settingsOverlap")
                     }
                 }
 
