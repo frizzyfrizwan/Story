@@ -24,6 +24,9 @@ struct FormFieldSpot: Identifiable {
     var isOnUprightCopy = false
     /// `rect` comes from the underscores in the file, so it is exact.
     var isMeasured = false
+    /// The signature lines of this form that are signed already. They aren't
+    /// offered again, but they still say how many people sign it.
+    var signedMarks: [FormFieldSpot] = []
 
     /// Whose line this is, as far as the form says. The words naming the
     /// field itself don't count: "Employer:" asks for your employer, while
@@ -39,7 +42,8 @@ struct FormFieldSpot: Identifiable {
     func pointing(at widget: PDFAnnotation) -> FormFieldSpot {
         FormFieldSpot(
             pageIndex: pageIndex, field: field, label: label, rect: rect, widget: widget,
-            context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy, isMeasured: isMeasured
+            context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy, isMeasured: isMeasured,
+            signedMarks: signedMarks
         )
     }
 
@@ -194,6 +198,20 @@ enum FormDetector {
 
     // MARK: - Detection
 
+    /// What is still open on a page, and the signature lines that aren't.
+    private struct Found {
+        var open: [FormFieldSpot] = []
+        var signed: [FormFieldSpot] = []
+
+        var spots: [FormFieldSpot] {
+            open.map { spot in
+                var spot = spot
+                spot.signedMarks = signed
+                return spot
+            }
+        }
+    }
+
     /// Every blank in the document. `ocrLines` supplies text for pages that
     /// have none (scans without a text layer); it is only asked for those.
     static func detect(
@@ -201,26 +219,31 @@ enum FormDetector {
         maxPages: Int = 40,
         ocrLines: (Int, PDFPage) -> [PageTextLine] = { _, _ in [] }
     ) -> [FormFieldSpot] {
-        var spots: [FormFieldSpot] = []
+        var all = Found()
         for index in 0..<min(document.pageCount, maxPages) {
             guard let page = document.page(at: index) else { continue }
             let geometry = PageGeometry(page: page)
             guard !geometry.isPlain else {
                 let lines = page.hasText ? textLines(on: page) : ocrLines(index, page)
-                spots += detect(on: page, pageIndex: index, lines: readable(lines))
+                let found = look(at: page, pageIndex: index, lines: readable(lines))
+                all.open += found.open
+                all.signed += found.signed
                 continue
             }
             // Labels only make sense the way the page is read, so a turned or
             // cropped page is examined on an upright copy of itself.
             guard let upright = PDFService.flatten(page: page) else { continue }
             let lines = readable(upright.hasText ? textLines(on: upright) : ocrLines(index, page))
-            spots += detect(on: page, pageIndex: index, lines: lines, geometry: geometry).map { spot in
-                var moved = spot
-                moved.isOnUprightCopy = true
-                return moved
+            let found = look(at: page, pageIndex: index, lines: lines, geometry: geometry)
+            func moved(_ spot: FormFieldSpot) -> FormFieldSpot {
+                var spot = spot
+                spot.isOnUprightCopy = true
+                return spot
             }
+            all.open += found.open.map(moved)
+            all.signed += found.signed.map(moved)
         }
-        return spots
+        return all.spots
     }
 
     /// Lines that run across the page. Text running up or down it (a page
@@ -234,6 +257,10 @@ enum FormDetector {
 
     /// `lines` are in page space, or display space when `geometry` is given.
     static func detect(on page: PDFPage, pageIndex: Int, lines: [PageTextLine], geometry: PageGeometry? = nil) -> [FormFieldSpot] {
+        look(at: page, pageIndex: pageIndex, lines: lines, geometry: geometry).spots
+    }
+
+    private static func look(at page: PDFPage, pageIndex: Int, lines: [PageTextLine], geometry: PageGeometry? = nil) -> Found {
         let place: (CGRect) -> CGRect = { geometry?.displayRect($0) ?? $0 }
         let pageBounds = geometry?.displayBounds ?? page.bounds(for: .cropBox)
         var spots = widgetSpots(on: page, pageIndex: pageIndex, lines: lines, place: place)
@@ -278,18 +305,20 @@ enum FormDetector {
                 return placed
             }
         }
-        let unsigned = found.filter { spot in
-            guard spot.field.isMark else { return true }
-            return !SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown) + ruled)
-        }
         // "Landlord signature: ____  Date: ____": the date is the landlord's,
         // even when that signature is already there.
         let signers = found.filter { $0.field.isMark && $0.namedParty != nil }
-        return unsigned.map { spot in
+        var result = Found()
+        for spot in found {
             var placed = spot
             placed.section = party(besides: spot, signers: signers) ?? party(at: spot.rect, headings: headings)
-            return placed
+            if spot.field.isMark, SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown) + ruled) {
+                result.signed.append(placed)
+            } else {
+                result.open.append(placed)
+            }
         }
+        return result
     }
 
     /// Puts an estimated blank on the line printed there: from its left end to

@@ -213,6 +213,35 @@ final class FirstFormTests: XCTestCase {
         XCTAssertEqual(offer.access(to: third.record), .usedUp)
     }
 
+    /// A duplicate holds the same answers, so it is not a second free form.
+    func testADuplicateIsTheSameFreeForm() async throws {
+        let first = try await makeForm("First"), second = try await makeForm("Second"), third = try await makeForm("Third")
+        let offer = offer()
+        try await fill(first)
+        await first.saveNow()
+        let twin = try await library.duplicate(first.record.id)
+        let again = try await library.duplicate(twin.id)
+        defer { [twin, again].forEach { library.delete($0.id) } }
+        XCTAssertEqual(offer.access(to: twin), .mine)
+        XCTAssertTrue(offer.isUnused, "Home still says the first form is free, and it is")
+        if case .startedElsewhere = offer.access(to: second.record) {} else { XCTFail("Nothing was finished, so the offer can still move") }
+
+        try await fill(second)
+        XCTAssertEqual(offer.access(to: third.record), .usedUp)
+        XCTAssertFalse(offer.isUnused, "Home stops promising what the next form can't have")
+        XCTAssertTrue(offer.isHeldTwice)
+        // What the screen says to do about it works.
+        await second.saveNow()
+        await second.revertToOriginal()
+        if case .startedElsewhere = offer.access(to: third.record) {} else { XCTFail() }
+        XCTAssertTrue(offer.isUnused)
+        // It also holds after Folio restarts, and once a copy is sent.
+        XCTAssertEqual(LibraryStore().document(id: again.id)?.freeFormID, first.record.id)
+        _ = try await sendCopy(first.shareSource(), offer: offer)
+        XCTAssertFalse(offer.isHeldTwice)
+        XCTAssertEqual(offer.access(to: third.record), .usedUp)
+    }
+
     // MARK: Edits, restarts, upgrades
 
     func testTheMarkFollowsThePagesThroughOtherEdits() async throws {
@@ -392,5 +421,47 @@ final class SafeSavingTests: XCTestCase {
         library.openEditor(second)
         library.closeEditor(first)
         XCTAssertTrue(library.editors[record.id] === second, "A window that let go can't close another one's editor")
+        // Work that ends late in the first window isn't written over the second one's.
+        first.insertBlankPage(after: 0)
+        await first.saveEverything()
+        XCTAssertEqual(PDFDocument(url: library.fileURL(for: record.id))?.pageCount, 4)
+    }
+
+    /// Reading text or adding pages takes a while. Another window waits for it.
+    func testAnotherWindowWaitsForWorkUnderWay() async throws {
+        let record = try await add("Busy")
+        defer { library.delete(record.id) }
+        let document = try XCTUnwrap(PDFDocument(url: library.fileURL(for: record.id)))
+        let first = EditorViewModel(record: record, document: document, library: library)
+        library.openEditor(first)
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 800)).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 600, height: 800))
+        }
+        let work = Task { await first.appendPages(from: [photo], recognizeText: true, pageSize: .letter) }
+        while !first.isBusy { await Task.yield() }
+        let isSaved = await first.handOver()
+        XCTAssertTrue(isSaved)
+        XCTAssertFalse(first.isBusy)
+        XCTAssertEqual(PDFDocument(url: library.fileURL(for: record.id))?.pageCount, 4, "The page that was being added is in the file")
+        await work.value
+    }
+
+    /// Restoring the original wins over a save that had already begun.
+    func testRestoringWhileSavingBringsBackTheOriginal() async throws {
+        let record = try await add("Restore")
+        defer { library.delete(record.id) }
+        let document = try XCTUnwrap(PDFDocument(url: library.fileURL(for: record.id)))
+        let model = EditorViewModel(record: record, document: document, library: library)
+        model.insertBlankPage(after: 0)
+        await model.saveNow()
+        model.insertBlankPage(after: 0)
+        let save = Task { await model.saveNow() }
+        await Task.yield()
+        await model.revertToOriginal()
+        await save.value
+        try await Task.sleep(for: .milliseconds(1300))
+        XCTAssertEqual(PDFDocument(url: library.fileURL(for: record.id))?.pageCount, 3)
+        XCTAssertEqual(model.pageCount, 3)
     }
 }

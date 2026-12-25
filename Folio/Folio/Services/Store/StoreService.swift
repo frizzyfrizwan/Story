@@ -49,6 +49,9 @@ final class StoreService {
     private let defaults: UserDefaults
     private static let pendingKey = "store.pendingPurchase"
     private var hasStarted = false
+    /// Checks of what is owned can overlap. They are numbered as they start.
+    private var checksStarted = 0
+    private var checkShown = 0
 
     init(
         backend: StoreBackend? = nil,
@@ -110,6 +113,8 @@ final class StoreService {
         backend.observeChanges { [weak self] in await self?.refreshEntitlements() }
         await refreshEntitlements()
         await loadPlans()
+        // Whether the yearly plan renews can only be read once it has loaded.
+        if entitlement.isActive { await refreshEntitlements() }
     }
 
     /// Entitlements can change while Folio is in the background: a renewal,
@@ -121,9 +126,17 @@ final class StoreService {
     }
 
     func refreshEntitlements() async {
-        entitlement = await backend.entitlement()
-        yearlyWillRenew = entitlement.isActive ? await backend.yearlyWillRenew() : false
+        checksStarted += 1
+        let check = checksStarted
+        let found = await backend.entitlement()
+        // A check from before a purchase can finish after the one that saw
+        // it. An old answer never replaces a newer one.
+        guard check > checkShown else { return }
+        checkShown = check
+        entitlement = found
         if let pending, let id = ProductID(rawValue: pending.product), owns(id) { self.pending = nil }
+        let renews = found.isActive ? await backend.yearlyWillRenew() : false
+        if check == checkShown { yearlyWillRenew = renews }
     }
 
     /// Lifetime also covers what the yearly plan gives.

@@ -12,5 +12,8 @@ struct Signature: Identifiable, Codable, Hashable {
         self.createdAt = createdAt
     }
 
+    /// Labelled as initials, in either of Folio's languages.
+    var isForInitials: Bool { label.lowercased().contains("initial") || label.contains("缩写") }
+
     var fileName: String { "\(id.uuidString).png" }
 }

@@ -164,7 +164,12 @@ struct FillFormSheet: View {
                         add()
                     }
                 }
-                Button("See Folio Pro") { showPaywall = true }
+                Button("See Folio Pro") {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        showPaywall = true
+                    }
+                }
             } message: {
                 if case .firstFormElsewhere(let other) = cost {
                     Text("You started it on “\(other.name)”. The answers there stay, and you can still change and share it.")
@@ -223,7 +228,11 @@ struct FillFormSheet: View {
     /// Said before anything is filled in, next to the button.
     private var offerLine: String? {
         switch cost {
-        case .included, .pro: return nil
+        case .included: return nil
+        case .pro:
+            let started = offer.started
+            guard offer.isHeldTwice else { return nil }
+            return String(localized: "Your free form was started on “\(started[0].name)” and “\(started[1].name)”. Restore the original of one of them to use it here.")
         case .firstForm:
             return offer.access(to: model.record) == .open
                 ? String(localized: "Your first form is free. No trial or payment details.")
@@ -446,6 +455,9 @@ struct FillFormSheet: View {
         items = zip(items, fresh).map { old, new in
             var item = new
             if !old.value.trimmed.isEmpty, old.value != new.value { item.value = old.value }
+            // What they switched on or off themselves stays, on the lines
+            // that are still for the same person.
+            if old.owner == new.owner { item.isOn = old.isOn }
             return item
         }
     }
@@ -654,7 +666,7 @@ extension MeProfileStore {
     func signatureImage(from store: SignatureStore) -> UIImage? {
         let list = store.signatures
         let chosen = list.first { $0.id == defaultSignatureID }
-            ?? list.first { !$0.label.lowercased().contains("initial") }
+            ?? list.first { !$0.isForInitials }
             ?? list.first
         return chosen.flatMap(store.image(for:))
     }
@@ -663,7 +675,7 @@ extension MeProfileStore {
     func initialsImage(from store: SignatureStore) -> UIImage? {
         let list = store.signatures
         if let chosen = list.first(where: { $0.id == defaultInitialsID })
-            ?? list.first(where: { $0.label.lowercased().contains("initial") }) {
+            ?? list.first(where: \.isForInitials) {
             return store.image(for: chosen)
         }
         let initials = profile.initials

@@ -52,8 +52,22 @@ struct PageText {
         guard text.range(of: "_").location != NSNotFound else { return (text as String, Array(0..<length)) }
         var characters = [unichar](repeating: 0, count: length)
         text.getCharacters(&characters, range: NSRange(location: 0, length: length))
+        // Between two numbers a drawn line is all that keeps them apart, so
+        // one underscore of it stays: "4111 1111 1111 1111____12/27".
+        var dividers = Set<Int>()
+        var index = 0
+        while index < length {
+            guard characters[index] == underscore else { index += 1; continue }
+            var end = index
+            while end < length, characters[end] == underscore { end += 1 }
+            let digits: ClosedRange<unichar> = 0x30...0x39
+            if end - index >= 3, index > 0, end < length, digits.contains(characters[index - 1]), digits.contains(characters[end]) {
+                dividers.insert(index)
+            }
+            index = end
+        }
         let places = characters.indices.filter { index in
-            guard characters[index] == underscore else { return true }
+            guard characters[index] == underscore, !dividers.contains(index) else { return true }
             return ![-2, -1, 1, 2].contains { step in
                 characters.indices.contains(index + step) && characters[index + step] == underscore
             }

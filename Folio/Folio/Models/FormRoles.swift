@@ -11,16 +11,16 @@ struct FormRoles {
     private let signingParties: [Int: Set<FormParty>]
     private let unnamedMarks: [Int: Int]
     private let present: [FormParty]
-    /// A second "Applicant signature" on the same page is another applicant's,
-    /// or a second place for you: only the reader knows. Its row, too.
-    private let laterRows: Set<UUID>
+    private let unclear: Set<UUID>
 
     init(spots: [FormFieldSpot], me: FormParty? = nil) {
         self.me = me
+        // Lines that are signed already still say who else signs.
+        let signed = spots.first?.signedMarks ?? []
         var signing: [Int: Set<FormParty>] = [:]
         var unnamed: [Int: Int] = [:]
         var order: [FormParty] = []
-        for spot in spots {
+        for spot in signed + spots {
             let party = spot.party
             if let party, !order.contains(party) { order.append(party) }
             guard spot.field == .signature else { continue }
@@ -29,20 +29,48 @@ struct FormRoles {
         signingParties = signing
         unnamedMarks = unnamed
         present = order
-        laterRows = Self.laterRows(in: spots)
+        unclear = Self.unclear(in: spots, signed: signed)
     }
 
-    private static func laterRows(in spots: [FormFieldSpot]) -> Set<UUID> {
-        let marks = Dictionary(grouping: spots.filter { $0.field == .signature && $0.party != nil }) { "\($0.pageIndex) \($0.party!.rawValue)" }
-        let later = marks.values.flatMap { $0.sorted { $0.rect.midY == $1.rect.midY ? $0.rect.minX < $1.rect.minX : $0.rect.midY > $1.rect.midY }.dropFirst() }
-        return Set(later.flatMap { mark in
-            spots.filter { spot in
-                spot.id == mark.id || (
-                    spot.pageIndex == mark.pageIndex && !spot.field.isMark
-                        && spot.rect.minY < mark.rect.maxY && spot.rect.maxY > mark.rect.minY
-                )
-            }.map(\.id)
-        })
+    /// Two "Applicant signature" lines on one page, or two with no name, can
+    /// be two people's, or two places for you. Only the reader knows, so just
+    /// the first one starts as yours. Once one is signed, the others may well
+    /// be someone else's, whichever was signed first. A name, a date or any
+    /// other blank that is there once per person follows the same rule.
+    private static func unclear(in open: [FormFieldSpot], signed: [FormFieldSpot]) -> Set<UUID> {
+        func isBefore(_ a: FormFieldSpot, _ b: FormFieldSpot) -> Bool {
+            a.rect.midY == b.rect.midY ? a.rect.minX < b.rect.minX : a.rect.midY > b.rect.midY
+        }
+        func shareRow(_ a: FormFieldSpot, _ b: FormFieldSpot) -> Bool {
+            a.rect.minY < b.rect.maxY && a.rect.maxY > b.rect.minY
+        }
+        let isSigned = Set(signed.map(\.id))
+        var unclear = Set<UUID>()
+        let marks = Dictionary(grouping: (open + signed).filter { $0.field == .signature }) { "\($0.pageIndex) \($0.party?.rawValue ?? "")" }
+        for group in marks.values where group.count > 1 && group.contains(where: { !isSigned.contains($0.id) }) {
+            let lines = group.sorted(by: isBefore)
+            let party = lines[0].party
+            let someoneSigned = lines.contains { isSigned.contains($0.id) }
+            let first = party == nil || someoneSigned ? nil : lines[0]
+            let others = lines.filter { $0.id != first?.id }
+            unclear.formUnion(others.map(\.id))
+
+            let blanks = open.filter { $0.pageIndex == lines[0].pageIndex && !$0.field.isMark }
+            unclear.formUnion(blanks.filter { blank in others.contains { shareRow(blank, $0) } }.map(\.id))
+            // Above the line you signed is the rest of your own form.
+            let shared = blanks.filter { blank in
+                (blank.party == nil || blank.party == party) && !(isSigned.contains(lines[0].id) && blank.rect.minY >= lines[0].rect.maxY)
+            }
+            for same in Dictionary(grouping: shared, by: { "\($0.field) \($0.datePart.map { "\($0)" } ?? "")" }).values {
+                if someoneSigned {
+                    unclear.formUnion(same.map(\.id))
+                } else if same.count > 1 {
+                    let mine = first.map { first in same.sorted(by: isBefore).prefix(1) + same.filter { shareRow($0, first) } } ?? []
+                    unclear.formUnion(same.filter { blank in !mine.contains { $0.id == blank.id } }.map(\.id))
+                }
+            }
+        }
+        return unclear
     }
 
     /// People this form has lines for that the reader could be.
@@ -65,7 +93,7 @@ struct FormRoles {
 
     func owner(of spot: FormFieldSpot) -> Owner {
         let owner = namedOwner(of: spot)
-        return owner == .mine && laterRows.contains(spot.id) ? .unsure : owner
+        return owner == .mine && unclear.contains(spot.id) ? .unsure : owner
     }
 
     private func namedOwner(of spot: FormFieldSpot) -> Owner {

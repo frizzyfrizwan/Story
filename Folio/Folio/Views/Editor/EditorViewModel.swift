@@ -708,7 +708,7 @@ final class EditorViewModel {
 
     /// The working file with its edits, notes and everything under them.
     func exportEditableOriginal() async {
-        await saveNow()
+        await saveEverything()
         do {
             exportItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
         } catch {
@@ -1102,7 +1102,9 @@ final class EditorViewModel {
         briefTask = Task { [weak self] in
             guard let self else { return }
             let scan = await self.scanForm()
-            let document = self.document
+            // Read away from the screen, so from a copy: the open document can
+            // be edited meanwhile.
+            let document = self.snapshot().flatMap(PDFDocument.init(data:)) ?? self.document
             let result = await DocumentBriefer.brief(for: document, spots: scan.spots, readText: scan.readText)
             guard !Task.isCancelled else { return }
             self.brief = result
@@ -1334,6 +1336,12 @@ final class EditorViewModel {
         saveTask?.cancel()
         saveTask = nil
         guard hasUnsavedChanges, !isSaving else { return }
+        // Another window has this document now. Work that was still running
+        // here must not be written over what was done there.
+        guard library.editors[record.id].map({ $0 === self }) ?? true else {
+            hasUnsavedChanges = false
+            return
+        }
         guard !isRedrawing else {
             scheduleSave()
             return
@@ -1353,12 +1361,22 @@ final class EditorViewModel {
         if hasUnsavedChanges { scheduleSave() }
     }
 
-    /// Waits until nothing is left to write, before another window takes over.
+    /// Waits until nothing is left to write.
     func saveEverything() async {
         for _ in 0..<100 where hasUnsavedChanges || isSaving {
             await saveNow()
-            if hasUnsavedChanges || isSaving { try? await Task.sleep(for: .milliseconds(50)) }
+            // A save under way always ends, however large the file.
+            while isSaving, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+            if hasUnsavedChanges { try? await Task.sleep(for: .milliseconds(50)) }
         }
+    }
+
+    /// Lets another window take over: finishes what is under way here, then
+    /// writes everything. False when it couldn't be saved.
+    func handOver() async -> Bool {
+        while isBusy, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        await saveEverything()
+        return !isBusy && !hasUnsavedChanges && !isSaving
     }
 
     func rename(to newName: String) {
@@ -1369,6 +1387,9 @@ final class EditorViewModel {
     func revertToOriginal() async {
         beginBusy(String(localized: "Restoring original…"), progress: nil)
         defer { endBusy() }
+        // A save that is under way, or waiting, would put the edits back.
+        while isSaving { try? await Task.sleep(for: .milliseconds(50)) }
+        saveTask?.cancel()
         do {
             let restored = try await library.revertToOriginal(record.id)
             document = restored
@@ -1385,6 +1406,7 @@ final class EditorViewModel {
             toast = .success(String(localized: "Original restored"))
             Haptics.success()
         } catch {
+            if hasUnsavedChanges { scheduleSave() }
             toast = .error(error.localizedDescription)
         }
     }

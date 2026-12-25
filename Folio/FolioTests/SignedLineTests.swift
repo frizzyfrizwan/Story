@@ -18,18 +18,6 @@ final class SignedLineTests: XCTestCase {
         return EditorViewModel(record: record, document: document, library: library)
     }
 
-    /// Pages stored sideways and turned back, as a scanner app may leave them.
-    private func turnedToRead(_ source: PDFDocument) throws -> PDFDocument {
-        let result = PDFDocument()
-        for page in source.allPages {
-            page.rotation = 90
-            result.insert(try XCTUnwrap(PDFService.flatten(page: page)), at: result.pageCount)
-        }
-        let document = try XCTUnwrap(result.dataRepresentation().flatMap(PDFDocument.init(data:)))
-        for page in document.allPages { page.rotation = 270 }
-        return document
-    }
-
     private func page(_ draw: @escaping (CGContext) -> Void) throws -> PDFPage {
         let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: PDFService.letterSize)).pdfData { context in
             context.beginPage()
@@ -48,7 +36,7 @@ final class SignedLineTests: XCTestCase {
 
     func testAFormThatWasSignedIsNotOfferedForSigningAgain() async throws {
         for rotation in [0, 270] {
-            let document = rotation == 0 ? SampleForm.english() : try turnedToRead(SampleForm.english())
+            let document = rotation == 0 ? SampleForm.english() : try Fixture.turnedToRead(SampleForm.english())
             let model = try await model(document)
             let signature = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")).trimmedToOpaqueBounds()
             let initials = try XCTUnwrap(SignaturePadView.renderTyped("JA")).trimmedToOpaqueBounds()

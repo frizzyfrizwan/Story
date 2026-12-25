@@ -168,6 +168,34 @@ final class StoreServiceTests: XCTestCase {
         XCTAssertTrue(store.isPro)
     }
 
+    /// Coming back from the payment sheet starts a check of its own. When that
+    /// one began before the payment and ends after it, it must not win.
+    func testAnOldCheckNeverReplacesANewerOne() async {
+        let backend = OverlappingBackend()
+        let store = StoreService(backend: backend, defaults: .fresh())
+        await store.start()
+        backend.holdsNextCheck = true
+        let old = Task { await store.becameActive() }
+        while !backend.isHolding { await Task.yield() }
+        let outcome = await store.purchase(.lifetime)
+        XCTAssertEqual(outcome, .success)
+        XCTAssertTrue(store.isPro)
+        backend.letGo()
+        await old.value
+        XCTAssertEqual(store.entitlement, .lifetime, "The check from before the payment said: nothing owned")
+    }
+
+    /// Whether the yearly plan renews is only known once it has loaded.
+    func testACancelledYearlyPlanIsNotCalledStillOn() async {
+        let backend = OverlappingBackend()
+        backend.owned = .lifetime
+        backend.renewsOnceLoaded = false
+        let store = StoreService(backend: backend, defaults: .fresh())
+        await store.start()
+        XCTAssertEqual(store.entitlement, .lifetime)
+        XCTAssertFalse(store.yearlyWillRenew)
+    }
+
     func testLifetimeOnTopOfYearlySaysTheYearlyPlanIsStillOn() async {
         let (store, backend) = service(.pro)
         await store.start()
@@ -235,4 +263,44 @@ final class StoreServiceTests: XCTestCase {
         router.paywallClosed(store: declined)
         XCTAssertEqual(resumed, 1)
     }
+}
+
+/// A store whose checks can be held back, to let them overlap.
+@MainActor
+private final class OverlappingBackend: StoreBackend {
+    var owned: ProEntitlement = .none
+    var renewsOnceLoaded = true
+    var holdsNextCheck = false
+    var isHolding: Bool { held != nil }
+    private var held: CheckedContinuation<Void, Never>?
+    private var hasLoaded = false
+
+    func letGo() {
+        held?.resume()
+        held = nil
+    }
+
+    func loadPlans() async throws -> [ProPlan] {
+        hasLoaded = true
+        return [ProPlan(id: .lifetime, displayPrice: "$29.99", trial: nil)]
+    }
+
+    func entitlement() async -> ProEntitlement {
+        let answer = owned
+        if holdsNextCheck {
+            holdsNextCheck = false
+            await withCheckedContinuation { held = $0 }
+        }
+        return answer
+    }
+
+    func yearlyWillRenew() async -> Bool { hasLoaded ? renewsOnceLoaded : true }
+
+    func purchase(_ id: StoreService.ProductID) async -> PurchaseOutcome {
+        owned = .lifetime
+        return .success
+    }
+
+    func syncPurchases() async throws {}
+    func observeChanges(_ onChange: @escaping @MainActor () async -> Void) {}
 }

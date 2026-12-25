@@ -8,6 +8,8 @@ struct EditorScreen: View {
     @Environment(LibraryStore.self) private var library
     @State private var model: EditorViewModel?
     @State private var loadError: String?
+    @State private var isTakingOver = false
+    @State private var couldNotTakeOver = false
 
     /// Two windows writing the same file would overwrite each other's edits,
     /// so only one of them edits it at a time.
@@ -22,10 +24,16 @@ struct EditorScreen: View {
                 ContentUnavailableView {
                     Label("Open in another window", systemImage: "macwindow.on.rectangle")
                 } description: {
-                    Text("Your changes there are saved before it opens here.")
+                    Text(couldNotTakeOver
+                         ? "The changes there couldn't be saved, so it stays open there. Check that this device has free space, then try again."
+                         : "Your changes there are saved before it opens here.")
                 } actions: {
-                    Button("Edit it here") { Task { await takeOver() } }
-                        .buttonStyle(.borderedProminent)
+                    if isTakingOver {
+                        ProgressView()
+                    } else {
+                        Button("Edit it here") { Task { await takeOver() } }
+                            .buttonStyle(.borderedProminent)
+                    }
                 }
             } else if let model {
                 EditorView(model: model)
@@ -58,7 +66,11 @@ struct EditorScreen: View {
 
     private func takeOver() async {
         if let other = library.editors[documentID] {
-            await other.saveEverything()
+            isTakingOver = true
+            let isSaved = await other.handOver()
+            isTakingOver = false
+            couldNotTakeOver = !isSaved
+            guard isSaved else { return }
             library.closeEditor(other)
         }
         model = nil

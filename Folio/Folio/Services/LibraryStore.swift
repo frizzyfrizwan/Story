@@ -104,9 +104,10 @@ final class LibraryStore {
     // MARK: - Index
 
     private func load() {
-        guard let data = try? Data(contentsOf: indexURL),
-              let records = try? decoder.decode([DocumentRecord].self, from: data) else {
-            documents = []
+        guard let data = try? Data(contentsOf: indexURL) else { return }
+        guard let records = try? decoder.decode([DocumentRecord].self, from: data) else {
+            // Keep a list that can't be read, rather than save over it.
+            try? fileManager.moveItem(at: indexURL, to: rootURL.appendingPathComponent("library-unreadable-\(Int(Date.now.timeIntervalSince1970)).json"))
             return
         }
         documents = records
@@ -313,6 +314,7 @@ final class LibraryStore {
     func setFreeFillPages(_ pages: [Int], for id: UUID) {
         guard var record = document(id: id), record.freeFillPages ?? [] != pages else { return }
         record.freeFillPages = pages.isEmpty ? nil : pages
+        if pages.isEmpty { record.freeFormSource = nil }
         update(record)
     }
 
@@ -338,9 +340,11 @@ final class LibraryStore {
         let data = try Data(contentsOf: fileURL(for: id))
         var copy = try await add(data: data, name: String(localized: "\(record.name) copy"), isScanned: record.isScanned, isSample: record.isSampleDocument)
         // The copy holds the same answers, so it is part of the same offer.
-        if record.holdsFreeAnswers {
-            setFreeFillPages(record.freeFillPages ?? [], for: copy.id)
-            copy = document(id: copy.id) ?? copy
+        if record.holdsFreeAnswers, var twin = document(id: copy.id) {
+            twin.freeFillPages = record.freeFillPages
+            twin.freeFormSource = record.freeFormID
+            update(twin)
+            copy = twin
         }
         return copy
     }

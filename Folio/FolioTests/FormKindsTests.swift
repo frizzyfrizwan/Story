@@ -91,6 +91,89 @@ final class FormKindsTests: XCTestCase {
         XCTAssertEqual(items.last?.owner, .unsure)
     }
 
+    /// One person signs, and the form is opened again to go on. The other
+    /// lines must not turn into theirs because the first one is no longer open.
+    func testALineLeftForSomeoneElseStaysTheirsAfterYouSign() async throws {
+        let blank = "______________________", date = "Date: ____________"
+        // What each form says, which line is signed first, and as whom.
+        let forms: [(name: String, lines: [String], signs: Int, me: FormParty?)] = [
+            ("two applicants", ["Applicant signature: \(blank)   \(date)", "Applicant signature: \(blank)   \(date)"], 0, nil),
+            ("two applicants, second one first", ["Applicant signature: \(blank)   \(date)", "Applicant signature: \(blank)   \(date)"], 1, nil),
+            ("no names", ["Signature: \(blank)   \(date)", "Signature: \(blank)   \(date)"], 0, nil),
+            ("no names, second one first", ["Signature: \(blank)   \(date)", "Signature: \(blank)   \(date)"], 1, nil),
+            ("no names, date below", ["Signature: \(blank)", date, "Signature: \(blank)", date], 0, nil),
+            ("customer and employee, as customer", ["Customer signature: \(blank)   \(date)", "Employee signature: \(blank)   \(date)"], 0, .customer),
+            ("customer and employee, not said", ["Customer signature: \(blank)   \(date)", "Employee signature: \(blank)   \(date)"], 0, nil),
+            ("buyer and seller, as buyer", ["Buyer signature: \(blank)   \(date)", "Seller signature: \(blank)   \(date)"], 0, .buyer),
+            ("applicant and co-applicant", ["Applicant signature: \(blank)   \(date)", "Co-applicant signature: \(blank)   \(date)"], 0, nil),
+        ]
+        for form in forms {
+            for turned in [false, true] {
+                let upright = Fixture.document([form.lines.enumerated().map { line($1, 64, 120 + CGFloat($0) * 60) }])
+                let model = try await model(turned ? Fixture.turnedToRead(upright) : upright)
+                model.formParty = form.me
+                let name = "\(form.name)\(turned ? ", turned" : "")"
+                let before = await model.detectFormFields().sorted { ($0.rect.midY, -$0.rect.minX) > ($1.rect.midY, -$1.rect.minX) }
+                XCTAssertEqual(before.filter(\.field.isMark).count, 2, name)
+                let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
+                // Their own row: the line, and the date that goes with it.
+                let line = before.filter(\.field.isMark)[form.signs]
+                let own = [line, try XCTUnwrap(before.filter { $0.field == .date }[form.signs])]
+                let items = EditorViewModel.fillItems(for: before, profile: SampleForm.profile(.english), me: form.me).map { item in
+                    var item = item
+                    item.isOn = own.contains { $0.id == item.spot.id }
+                    return item
+                }
+                XCTAssertEqual(model.applyFill(items, signature: mark, initials: mark), 2, name)
+
+                let after = await model.detectFormFields()
+                XCTAssertEqual(after.count, 2, "\(name): the other line and its date are still open")
+                let again = EditorViewModel.fillItems(for: after, profile: SampleForm.profile(.english), me: form.me)
+                XCTAssertEqual(again.filter(\.isOn).map(\.spot.label), [], "\(name): nothing there is filled or signed for them")
+                XCTAssertFalse(again.contains { $0.owner == .mine }, name)
+
+                // The same after closing Folio, when it no longer knows who they said they are.
+                let later = EditorViewModel.fillItems(for: after, profile: SampleForm.profile(.english))
+                XCTAssertEqual(later.filter(\.isOn).map(\.spot.label), [], "\(name), opened again")
+            }
+        }
+    }
+
+    /// Asked to "sign wherever it asks", Ask Folio signs a line by itself only
+    /// when it is clearly yours.
+    func testAskFolioDoesNotSignTheOtherLineAfterYours() async throws {
+        let text = "Applicant signature: ______________________   Date: ____________"
+        let model = try await model(Fixture.document([[line(text, 64, 120), line(text, 64, 180)]]))
+        let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
+        let spots = await model.detectFormFields()
+        model.applyFill(EditorViewModel.fillItems(for: spots, profile: SampleForm.profile(.english)), signature: mark, initials: mark)
+        let open = await model.detectFormFields().count
+        XCTAssertEqual(open, 2)
+
+        let context = EditorViewModel.CommandContext(profile: SampleForm.profile(.english), signature: mark, initials: mark)
+        let log = await model.run([.sign(pages: [])], context: context)
+        XCTAssertEqual(log, [], "Nothing was signed")
+        XCTAssertEqual(model.activeSheet, .fillForm, "It asks whose line it is")
+        let stillOpen = await model.detectFormFields().count
+        XCTAssertEqual(stillOpen, open)
+    }
+
+    /// Being careful about the other line must not cost you your own answers.
+    func testYourOwnDetailsAboveTheLineYouSignedStayYours() async throws {
+        let text = "Applicant signature: ______________________   Date: ____________"
+        let model = try await model(Fixture.document([[
+            line("Full name: ______________________", 64, 80), line("Email: ______________________", 64, 110),
+            line(text, 64, 200), line(text, 64, 260),
+        ]]))
+        let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
+        let spots = await model.detectFormFields()
+        let items = EditorViewModel.fillItems(for: spots, profile: SampleForm.profile(.english))
+        XCTAssertEqual(items.filter(\.isOn).count, 4, "Name, email, and the first signature with its date")
+        model.applyFill(items.filter { $0.isOn && ($0.spot.field.isMark || $0.spot.field == .date) }, signature: mark, initials: mark)
+        let again = EditorViewModel.fillItems(for: await model.detectFormFields(), profile: SampleForm.profile(.english))
+        XCTAssertEqual(Set(again.filter(\.isOn).map(\.spot.field)), [.fullName, .email])
+    }
+
     func testADateBesideSomeoneElsesSignatureIsTheirs() {
         let document = Fixture.document([[
             line("Tenant signature: ____________________   Date: ____________", 64, 120),

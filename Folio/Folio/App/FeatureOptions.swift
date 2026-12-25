@@ -69,8 +69,19 @@ final class FirstFormOffer {
         library.setFreeFillPages(Array(0..<record.pageCount), for: record.id)
     }
 
+    /// The unfinished forms that hold free answers, one entry for a form and
+    /// its duplicates.
+    var started: [DocumentRecord] {
+        var seen = Set<UUID>()
+        return library.documents.filter { $0.holdsFreeAnswers && seen.insert($0.freeFormID).inserted }
+    }
+
     /// Whether to tell people about the offer before they pick a form.
-    var isUnused: Bool { isOn && finishedID == nil }
+    var isUnused: Bool { isOn && finishedID == nil && started.count < 2 }
+
+    /// Two forms hold the offer and neither is finished. The way out is said
+    /// next to the button, or a third form would just ask for money.
+    var isHeldTwice: Bool { isOn && finishedID == nil && started.count > 1 }
 
     func access(to record: DocumentRecord) -> Access {
         guard isOn else { return .usedUp }
@@ -80,7 +91,7 @@ final class FirstFormOffer {
             return finishedID == record.id && !grew ? .mine : .usedUp
         }
         if record.holdsFreeAnswers || library.document(id: record.id)?.holdsFreeAnswers == true { return .mine }
-        let others = library.documents.filter { $0.holdsFreeAnswers && $0.id != record.id }
+        let others = started
         switch others.count {
         case 0: return .open
         case 1: return .startedElsewhere(others[0])
