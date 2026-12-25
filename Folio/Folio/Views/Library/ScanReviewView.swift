@@ -80,7 +80,7 @@ struct ScanReviewView: View {
                                 Text("Recognize text")
                                 Text("Makes the PDF searchable and its text selectable.")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(FolioTheme.quietInk)
                             }
                             if !store.isPro {
                                 ProBadge()

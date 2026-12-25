@@ -50,7 +50,7 @@ struct AskFolioSheet: View {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text("Working out the steps…")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     } else if let plan, !plan.isEmpty {
                         steps(plan)
@@ -58,7 +58,7 @@ struct AskFolioSheet: View {
                         if plan != nil {
                             Text("Folio didn't catch that. Try saying it like one of these:")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                         examples
                     }
@@ -100,7 +100,7 @@ struct AskFolioSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(OnDeviceAI.isAvailable ? "Say it any way you like, for example" : "For example")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
             ForEach(Self.suggestions, id: \.self) { example in
                 Button {
                     request = example
@@ -121,7 +121,7 @@ struct AskFolioSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Folio will")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
             ForEach(Array(plan.enumerated()), id: \.offset) { index, command in
                 HStack(spacing: 12) {
                     Text("\(index + 1)")
@@ -138,7 +138,7 @@ struct AskFolioSheet: View {
             }
             Text("You can undo every step.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .padding(.top, 4)
         }
     }

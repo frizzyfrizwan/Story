@@ -257,7 +257,14 @@ final class EditorViewModel {
         scheduleSave()
     }
 
-    /// Runs a structural change while keeping the reader roughly where it was.
+    private static func scrollView(in view: UIView) -> UIScrollView? {
+        for child in view.subviews {
+            if let scroll = child as? UIScrollView ?? scrollView(in: child) { return scroll }
+        }
+        return nil
+    }
+
+    /// Runs a structural change while keeping the reader where it was.
     private func withPreservedPosition(_ body: () -> Void) {
         guard let pdfView else {
             body()
@@ -265,8 +272,17 @@ final class EditorViewModel {
         }
         let pageIndex = pdfView.currentPage.map { document.index(for: $0) } ?? currentPageIndex
         let point = pdfView.currentDestination?.point
+        let scroll = Self.scrollView(in: pdfView)
+        let offset = scroll?.contentOffset, scale = pdfView.scaleFactor, count = document.pageCount
         body()
         pdfView.layoutDocumentView()
+        // Pages redrawn in place: put the view back exactly. Asking PDFKit to
+        // go to a point lands a little off, on iPad even on the next page.
+        if document.pageCount == count, let scroll, let offset {
+            if pdfView.scaleFactor != scale { pdfView.scaleFactor = scale }
+            scroll.contentOffset = offset
+            return
+        }
         let clamped = min(max(0, pageIndex), max(0, document.pageCount - 1))
         guard let page = document.page(at: clamped) else { return }
         if let point {
@@ -900,6 +916,8 @@ final class EditorViewModel {
     struct FormScan {
         var spots: [FormFieldSpot] = []
         var unreadPages: [Int] = []
+        /// What was read from pages that are only a picture.
+        var readText: [Int: String] = [:]
     }
 
     enum FillFocus: Equatable {
@@ -929,14 +947,17 @@ final class EditorViewModel {
         var scan = await Task.detached(priority: .userInitiated) { () -> FormScan in
             guard let copy = PDFDocument(data: data) else { return FormScan() }
             var unread: [Int] = []
+            var read: [Int: String] = [:]
             let spots = FormDetector.detect(in: copy) { index, page in
                 guard let image = reader.render(page, 2), let lines = try? reader.recognize(image) else {
                     unread.append(index)
                     return []
                 }
-                return FormDetector.ocrLines(lines.map(\.recognized), pageBounds: PageGeometry(page: page).displayBounds)
+                let bounds = PageGeometry(page: page).displayBounds
+                read[index] = PageText(lines: lines, size: bounds.size).string
+                return FormDetector.ocrLines(lines, pageBounds: bounds)
             }
-            return FormScan(spots: spots, unreadPages: unread)
+            return FormScan(spots: spots, unreadPages: unread, readText: read)
         }.value
         // The form fields found belong to the copy. Point at the same ones in
         // the open document.
@@ -1080,9 +1101,9 @@ final class EditorViewModel {
         guard brief == nil, briefTask == nil else { return }
         briefTask = Task { [weak self] in
             guard let self else { return }
-            let spots = await self.detectFormFields()
+            let scan = await self.scanForm()
             let document = self.document
-            let result = await DocumentBriefer.brief(for: document, spots: spots)
+            let result = await DocumentBriefer.brief(for: document, spots: scan.spots, readText: scan.readText)
             guard !Task.isCancelled else { return }
             self.brief = result
             self.noteUnfinishedBlanks(result.blankCount)

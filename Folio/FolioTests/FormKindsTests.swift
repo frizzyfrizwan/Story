@@ -91,6 +91,48 @@ final class FormKindsTests: XCTestCase {
         XCTAssertEqual(items.last?.owner, .unsure)
     }
 
+    func testADateBesideSomeoneElsesSignatureIsTheirs() {
+        let document = Fixture.document([[
+            line("Tenant signature: ____________________   Date: ____________", 64, 120),
+            line("Landlord signature: ____________________   Date: ____________", 64, 170),
+            line("Date: ____________   Witness signature: ____________________", 64, 220),
+        ]])
+        let spots = FormDetector.detect(in: document)
+        let roles = FormRoles(spots: spots)
+        let dates = spots.filter { $0.field == .date }.sorted { $0.rect.minY > $1.rect.minY }
+        XCTAssertEqual(dates.map(\.party), [.tenant, .landlord, .witness], words(spots, roles))
+        XCTAssertEqual(dates.map { roles.owner(of: $0) }, [.mine, .someoneElse, .someoneElse])
+    }
+
+    func testThePageStaysPutWhenAnswersAreAdded() async throws {
+        for size in [CGSize(width: 393, height: 700), CGSize(width: 820, height: 1100)] {
+            let model = try await model(SampleForm.english())
+            let view = PDFView(frame: CGRect(origin: .zero, size: size))
+            let window = UIWindow(frame: view.frame)
+            window.addSubview(view)
+            window.isHidden = false
+            view.document = model.document
+            view.autoScales = true
+            view.layoutDocumentView()
+            model.pdfView = view
+            func scroll(_ parent: UIView) -> UIScrollView? { parent.subviews.lazy.compactMap { $0 as? UIScrollView ?? scroll($0) }.first }
+            let scroller = try XCTUnwrap(scroll(view))
+            for y in [0, 160] as [CGFloat] {
+                scroller.contentOffset.y = y
+                let before = view.convert(CGPoint(x: 20, y: 120), to: try XCTUnwrap(model.document.page(at: 0)))
+                let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed"))
+                let items = EditorViewModel.fillItems(for: await model.detectFormFields(), profile: SampleForm.profile(.english))
+                XCTAssertGreaterThan(model.applyFill(items, signature: mark, initials: mark), 10)
+                try await Task.sleep(for: .milliseconds(300))
+                let after = view.convert(CGPoint(x: 20, y: 120), to: try XCTUnwrap(model.document.page(at: 0)))
+                XCTAssertEqual(before.y, after.y, accuracy: 1.5, "\(size.width) wide, from \(y)")
+                model.undo()
+                try await Task.sleep(for: .milliseconds(300))
+                XCTAssertEqual(before.y, view.convert(CGPoint(x: 20, y: 120), to: try XCTUnwrap(model.document.page(at: 0))).y, accuracy: 1.5, "undo")
+            }
+        }
+    }
+
     func testABlankWithoutAUsableLabelIsNotGuessed() {
         let document = Fixture.document([[
             line("________________________", 64, 120),
@@ -114,6 +156,53 @@ final class FormKindsTests: XCTestCase {
         }
         let received = spots.filter { $0.label.lowercased().contains("received") }
         XCTAssertTrue(received.allSatisfy { roles.owner(of: $0) == .someoneElse }, words(received, roles))
+
+        // On the photographed line, not near it: compared with where the
+        // file the photo was made from says each blank is.
+        let exact = FormDetector.detect(in: SampleForm.english()).filter { $0.pageIndex == 0 }
+        XCTAssertEqual(Set(spots.map(\.field)), Set(exact.map(\.field)), words(spots, roles))
+        for spot in spots {
+            let truth = try XCTUnwrap(exact.first { $0.field == spot.field })
+            XCTAssertEqual(spot.rect.minX, truth.rect.minX, accuracy: 6, spot.label)
+            XCTAssertEqual(spot.rect.width, truth.rect.width, accuracy: 10, spot.label)
+            // The paper lies slightly turned, which moves its edges by up to 2.
+            XCTAssertEqual(FormFiller.baseline(in: spot.rect), FormFiller.baseline(in: truth.rect), accuracy: 3.5, spot.label)
+        }
+        for (i, a) in spots.enumerated() {
+            for b in spots.dropFirst(i + 1) { XCTAssertFalse(a.rect.insetBy(dx: 1, dy: 0).intersects(b.rect), "\(a.label) runs into \(b.label)") }
+        }
+
+        // Named from the words in the picture, not guessed.
+        let scan = await model.scanForm()
+        let brief = await DocumentBriefer.brief(for: model.document, spots: scan.spots, readText: scan.readText, useModel: false)
+        XCTAssertEqual(brief.kind, "Rental application")
+    }
+
+    func testASignedPhotoIsStillRecognizedAsSigned() async throws {
+        let form = SampleForm.english()
+        let first = try await model(form)
+        let signature = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")).trimmedToOpaqueBounds()
+        first.applyFill(EditorViewModel.fillItems(for: await first.detectFormFields(), profile: SampleForm.profile(.english)), signature: signature, initials: signature)
+        let paper = try XCTUnwrap(DemoSeeder.paperCopy(of: first.document))
+        let spots = await (try model(paper)).detectFormFields()
+        XCTAssertFalse(spots.contains { $0.field == .signature }, "Someone already signed the paper")
+    }
+
+    func testDrawnLinesAreFoundAndWordsAreNot() throws {
+        let page = try XCTUnwrap(PDFDocument(data: UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: PDFService.letterSize)).pdfData { context in
+            context.beginPage()
+            ("Every word of this sentence has short level strokes: TEFLZ 7 = - – e t f" as NSString)
+                .draw(at: CGPoint(x: 64, y: 90), withAttributes: [.font: UIFont.systemFont(ofSize: 13)])
+            context.cgContext.setLineWidth(0.8)
+            context.cgContext.strokeLineSegments(between: [CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 260), CGPoint(x: 300, y: 266)])
+            context.cgContext.stroke(CGRect(x: 100, y: 320, width: 150, height: 24))
+        })?.page(at: 0))
+        let rules = PrintedRules.find(on: page)
+        XCTAssertEqual(rules.count, 4, "\(rules)")
+        XCTAssertEqual(rules[0].start.x, 100, accuracy: 2)
+        XCTAssertEqual(rules[0].length, 200, accuracy: 3)
+        XCTAssertEqual(rules[0].start.y, 792 - 200, accuracy: 1)
+        XCTAssertEqual(rules[1].start.y - rules[1].end.y, 6, accuracy: 1)
     }
 
     func testFaintPrintNeverPutsAnAnswerOffThePage() async throws {

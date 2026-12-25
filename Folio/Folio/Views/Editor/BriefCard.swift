@@ -10,6 +10,7 @@ struct BriefCard: View {
     var onDismiss: () -> Void
 
     @State private var isExpanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// "5 blanks · sign on page 3"
     private var shortLine: String {
@@ -32,12 +33,12 @@ struct BriefCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(brief.headline)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     if !isExpanded, !shortLine.isEmpty {
                         Text(shortLine)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .foregroundStyle(FolioTheme.quietInk)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     }
                 }
                 Spacer(minLength: 4)
@@ -57,7 +58,7 @@ struct BriefCard: View {
                     .accessibilityLabel("Fill it for me")
                 }
                 Button {
-                    withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
+                    withAnimation(.unlessReduced(.snappy(duration: 0.2))) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold))
@@ -65,7 +66,7 @@ struct BriefCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .accessibilityLabel(isExpanded ? "Show less" : "Show more")
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
@@ -74,7 +75,7 @@ struct BriefCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .accessibilityLabel("Hide summary")
             }
 
@@ -82,7 +83,7 @@ struct BriefCard: View {
                 if !brief.summary.isEmpty {
                     Text(brief.summary)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(brief.dueItems) { item in
@@ -125,7 +126,7 @@ struct BriefCard: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .frame(width: 18)
             Text(text)
                 .font(.footnote)

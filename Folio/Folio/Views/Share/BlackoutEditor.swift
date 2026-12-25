@@ -25,7 +25,7 @@ struct BlackoutEditor: View {
             VStack(spacing: 12) {
                 Text("Drag over anything to cover it in the copy. Tap a box to remove it.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
                 canvas

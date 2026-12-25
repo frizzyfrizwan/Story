@@ -62,7 +62,7 @@ struct SmartRedactSheet: View {
                         HStack(spacing: 12) {
                             ProgressView()
                             Text("Scanning document…")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                 } else if failed {
@@ -93,7 +93,7 @@ struct SmartRedactSheet: View {
                                             .lineLimit(1)
                                         Text("Page \(candidates[index].pageIndex + 1)")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(FolioTheme.quietInk)
                                     }
                                 }
                             }
@@ -154,7 +154,7 @@ struct SmartRedactSheet: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Page \(check.pageIndex + 1)")
-                            Text(check.problem?.message ?? "").font(.caption).foregroundStyle(.secondary)
+                            Text(check.problem?.message ?? "").font(.caption).foregroundStyle(FolioTheme.quietInk)
                         }
                     } icon: {
                         Image(systemName: "eye.trianglebadge.exclamationmark").foregroundStyle(.orange)

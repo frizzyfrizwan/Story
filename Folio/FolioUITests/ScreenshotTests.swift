@@ -171,14 +171,9 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func test14PracticeFormIsFreeFromStartToFinish() {
-        let app = launch(["-demo", "-store-scenario", "none"])
-        let sample = app.buttons["homeSample"]
-        if sample.waitForExistence(timeout: 15) {
-            sample.tap()
-        } else {
-            // Made earlier on this simulator. The Chinese one may be there too.
-            element(labelled: "Sample rental application", in: app).tap()
-        }
+        let app = launch(["-fixture-reset", "-store-scenario", "none"])
+        XCTAssertTrue(app.buttons["homeSample"].waitForExistence(timeout: 20))
+        app.buttons["homeSample"].tap()
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
         app.buttons["Fill it for me"].tap()
         let apply = app.buttons["fillApply"]

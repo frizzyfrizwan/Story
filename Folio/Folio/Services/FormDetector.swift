@@ -11,7 +11,7 @@ struct FormFieldSpot: Identifiable {
     /// The label as printed, e.g. "Tenant Signature".
     let label: String
     /// Where the value goes: page space, or display space when `isOnUprightCopy`.
-    let rect: CGRect
+    var rect: CGRect
     /// The interactive form field, when the PDF has one.
     let widget: PDFAnnotation?
     /// The whole printed line the label sits on.
@@ -22,20 +22,24 @@ struct FormFieldSpot: Identifiable {
     var datePart: DatePart?
     /// The page is turned or cropped, so `rect` is on its upright copy.
     var isOnUprightCopy = false
+    /// `rect` comes from the underscores in the file, so it is exact.
+    var isMeasured = false
 
     /// Whose line this is, as far as the form says. The words naming the
     /// field itself don't count: "Employer:" asks for your employer, while
     /// "Employer signature" is someone else's line.
-    var party: FormParty? {
+    var party: FormParty? { namedParty ?? section }
+
+    /// The person its own words name, leaving out the heading above.
+    var namedParty: FormParty? {
         FormParty.named(in: FormDetector.removingPhrases(of: field, from: label))
             ?? FormParty.named(in: FormDetector.removingPhrases(of: field, from: context))
-            ?? section
     }
 
     func pointing(at widget: PDFAnnotation) -> FormFieldSpot {
         FormFieldSpot(
             pageIndex: pageIndex, field: field, label: label, rect: rect, widget: widget,
-            context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy
+            context: context, section: section, datePart: datePart, isOnUprightCopy: isOnUprightCopy, isMeasured: isMeasured
         )
     }
 
@@ -247,16 +251,72 @@ enum FormDetector {
         let headings = sectionHeadings(in: lines)
         let printed = page.hasText ? lines.filter { !$0.text.contains("__") && labelMatches(in: $0.text).isEmpty }.map(\.rect) : []
         let display = PageGeometry(page: page)
-        let unsigned = refine(spots).filter { spot in
-            guard spot.field.isMark else { return true }
-            let shown: (CGRect) -> CGRect = { geometry == nil ? display.displayRect($0) : $0 }
-            return !SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown))
+        let shown: (CGRect) -> CGRect = { geometry == nil ? display.displayRect($0) : $0 }
+        var found = refine(spots)
+        var ruled: [CGRect] = []
+        // Without underscores in the file, look for the lines on the page.
+        if found.contains(where: { $0.widget == nil && !($0.isMeasured && page.hasText) }) {
+            let rules = PrintedRules.find(on: page)
+            ruled = rules.flatMap(\.pieces)
+            let texts = lines.map { shown($0.rect) }
+            var taken = Set<Int>()
+            found = found.map { spot in
+                guard spot.widget == nil, !(spot.isMeasured && page.hasText) else { return spot }
+                var placed = spot
+                var estimate = shown(spot.rect)
+                // Vision's box hugs the letters. Print in the file comes with
+                // the room above and below that a line of text has.
+                if !page.hasText { estimate = estimate.insetBy(dx: 0, dy: -estimate.height * 0.12) }
+                let rect = seat(estimate, on: rules, taken: &taken, texts: texts)
+                placed.rect = geometry == nil ? display.pageRect(rect) : rect
+                return placed
+            }
         }
+        let unsigned = found.filter { spot in
+            guard spot.field.isMark else { return true }
+            return !SignedLine.hasInk(on: page, in: shown(spot.rect), printed: printed.map(shown) + ruled)
+        }
+        // "Landlord signature: ____  Date: ____": the date is the landlord's,
+        // even when that signature is already there.
+        let signers = found.filter { $0.field.isMark && $0.namedParty != nil }
         return unsigned.map { spot in
             var placed = spot
-            placed.section = party(at: spot.rect, headings: headings)
+            placed.section = party(besides: spot, signers: signers) ?? party(at: spot.rect, headings: headings)
             return placed
         }
+    }
+
+    /// Puts an estimated blank on the line printed there: from its left end to
+    /// its right end, with the answer standing on it. Without a line, the
+    /// blank only stops where the next words on that row begin.
+    static func seat(_ rect: CGRect, on rules: [PrintedRule], taken: inout Set<Int>, texts: [CGRect]) -> CGRect {
+        let baseline = rect.minY + rect.height * 0.22
+        let near = max(rect.height * 0.75, 7)
+        let choice = rules.indices
+            .filter { index in
+                let rule = rules[index]
+                return !taken.contains(index)
+                    && rule.start.x > rect.minX - 14 && rule.start.x < rect.minX + 48
+                    && abs(rule.y(at: rect.minX) - baseline) <= near
+            }
+            .min { a, b in
+                func distance(_ i: Int) -> CGFloat { abs(rules[i].start.x - rect.minX) + 2 * abs(rules[i].y(at: rect.minX) - baseline) }
+                return distance(a) < distance(b)
+            }
+        if let choice {
+            taken.insert(choice)
+            let rule = rules[choice]
+            let height = min(max(rect.height, 11), 15)
+            // Print stands about a point above the line it shares. Most
+            // answers are short, so the left part of a sloping line counts.
+            let level = rule.y(at: rule.start.x + min(rule.length / 2, 60)) + 1
+            return CGRect(x: rule.start.x, y: level - height * 0.21, width: rule.length, height: height)
+        }
+        let next = texts
+            .filter { $0.minX > rect.minX + 20 && $0.minX < rect.maxX && min($0.maxY, rect.maxY) - max($0.minY, rect.minY) > rect.height * 0.5 }
+            .map(\.minX).min()
+        guard let next, next - 6 - rect.minX >= 20 else { return rect }
+        return CGRect(x: rect.minX, y: rect.minY, width: next - 6 - rect.minX, height: rect.height)
     }
 
     // MARK: Sections
@@ -278,6 +338,15 @@ enum FormDetector {
             guard labelMatches(in: core).isEmpty || FormParty.named(in: core) == .office else { return nil }
             return Heading(party: FormParty.named(in: core), rect: line.rect)
         }
+    }
+
+    /// Whose signature shares the row: the closest one before the blank, or
+    /// else the first one after it.
+    private static func party(besides spot: FormFieldSpot, signers: [FormFieldSpot]) -> FormParty? {
+        guard !spot.field.isMark, spot.namedParty == nil else { return nil }
+        let row = signers.filter { min($0.rect.maxY, spot.rect.maxY) - max($0.rect.minY, spot.rect.minY) > min($0.rect.height, spot.rect.height) * 0.4 }
+        let before = row.filter { $0.rect.minX < spot.rect.minX }.max { $0.rect.minX < $1.rect.minX }
+        return (before ?? row.min { $0.rect.minX < $1.rect.minX })?.namedParty
     }
 
     private static func party(at rect: CGRect, headings: [Heading]) -> FormParty? {
@@ -306,7 +375,7 @@ enum FormDetector {
             guard !duplicate else { continue }
             kept.append(FormFieldSpot(
                 pageIndex: spot.pageIndex, field: field, label: spot.label, rect: spot.rect,
-                widget: spot.widget, context: spot.context, datePart: spot.datePart
+                widget: spot.widget, context: spot.context, datePart: spot.datePart, isMeasured: spot.isMeasured
             ))
         }
         return kept
@@ -375,7 +444,14 @@ enum FormDetector {
                 let tailEnd = i + 1 < matches.count ? matches[i + 1].range.location : ns.length
                 guard tailEnd >= tailStart else { continue }
                 let tailRange = NSRange(location: tailStart, length: tailEnd - tailStart)
-                let tail = ns.substring(with: tailRange)
+                var tail = ns.substring(with: tailRange)
+                // "Date: ____ Witness signature: ____": what follows the
+                // blank already belongs to the next label.
+                if i + 1 < matches.count,
+                   let run = underscoreRun.firstMatch(in: tail, range: NSRange(location: 0, length: (tail as NSString).length)) {
+                    let end = NSMaxRange(run.range), rest = (tail as NSString).substring(from: end)
+                    if !rest.contains("_") { tail = (tail as NSString).substring(to: end) }
+                }
                 if match.field == .date || match.field == .dateOfBirth {
                     let label = displayLabel(ns.substring(with: match.range))
                     let parts = datePartSpots(field: match.field, label: label, tail: tailRange, line: line, pageIndex: pageIndex)
@@ -393,11 +469,13 @@ enum FormDetector {
                 let label = displayLabel(ns.substring(with: NSRange(location: labelStart, length: NSMaxRange(match.range) - labelStart)))
 
                 var rect: CGRect
+                var isMeasured = false
                 if let run = underscoreRun.firstMatch(in: tail, range: NSRange(location: 0, length: (tail as NSString).length)) {
                     let absolute = NSRange(location: tailStart + run.range.location, length: run.range.length)
                     rect = line.boundsOfRange(absolute)
                     consumedRuns.insert("\(lineIndex):\(absolute.location)")
-                    if rect.isNull || rect.width < 10 {
+                    isMeasured = !rect.isNull && rect.width >= 10
+                    if !isMeasured {
                         rect = blankToRight(of: labelRect, nextLabel: nil, pageBounds: pageBounds)
                     }
                 } else {
@@ -432,7 +510,7 @@ enum FormDetector {
                 rect.size.height = max(rect.height, labelRect.height)
                 consumedLabels.insert("\(lineIndex):\(match.range.location)")
                 // Each "Label:" on a line is its own question, so the label is the context.
-                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: label))
+                spots.append(FormFieldSpot(pageIndex: pageIndex, field: match.field, label: label, rect: rect, widget: nil, context: label, isMeasured: isMeasured))
             }
         }
 
@@ -484,7 +562,8 @@ enum FormDetector {
                     label: segmentLabel(labelText, matches: chosen.matches, index: chosen.index),
                     rect: rect,
                     widget: nil,
-                    context: labelText
+                    context: labelText,
+                    isMeasured: true
                 ))
             }
         }
@@ -544,7 +623,7 @@ enum FormDetector {
         let text = ns.substring(with: tail)
         guard text.filter({ !"年月日:_./- \t\n\r".contains($0) }).isEmpty,
               text.contains("年"), text.contains("月"), text.contains("日") else { return [] }
-        var start = line.boundsOfRange(NSRange(location: tail.location - 1, length: 1)).maxX + 3
+        var start = line.boundsOfRange(NSRange(location: tail.location - 1, length: 1)).maxX + 1.5
         var spots: [FormFieldSpot] = []
         for (mark, part) in [("年", FormFieldSpot.DatePart.year), ("月", .month), ("日", .day)] {
             let range = ns.range(of: mark, range: tail)
@@ -553,7 +632,7 @@ enum FormDetector {
             guard !box.isNull, box.minX > start else { return [] }
             spots.append(FormFieldSpot(
                 pageIndex: pageIndex, field: field, label: "\(label) (\(mark))",
-                rect: CGRect(x: start, y: box.minY, width: box.minX - start - 1, height: box.height),
+                rect: CGRect(x: start, y: box.minY, width: box.minX - start - 0.5, height: box.height),
                 widget: nil, context: label, datePart: part
             ))
             start = box.maxX + 1
@@ -667,6 +746,23 @@ enum FormDetector {
         return result as String
     }
 
+    /// The same, with each part of a line where Vision saw it.
+    static func ocrLines(_ lines: [OCRLine], pageBounds: CGRect) -> [PageTextLine] {
+        zip(lines, ocrLines(lines.map(\.recognized), pageBounds: pageBounds)).map { line, estimate in
+            PageTextLine(text: estimate.text, rect: estimate.rect) { sub in
+                // Same length after folding, so the places still line up.
+                guard (line.text as NSString).length == (estimate.text as NSString).length,
+                      let range = Range(sub, in: line.text) else { return estimate.boundsOfRange(sub) }
+                let box = line.boxOfRange(range)
+                guard box != line.box || sub.length == (line.text as NSString).length, box.width > 0 else { return estimate.boundsOfRange(sub) }
+                return CGRect(
+                    x: pageBounds.minX + box.minX * pageBounds.width, y: estimate.rect.minY,
+                    width: box.width * pageBounds.width, height: estimate.rect.height
+                )
+            }
+        }
+    }
+
     /// Text lines from OCR on a page that has no text layer.
     static func ocrLines(_ recognized: [RecognizedLine], pageBounds: CGRect) -> [PageTextLine] {
         recognized.map { line in
@@ -693,11 +789,27 @@ enum FormDetector {
 enum FormFiller {
     static let inkColor = UIColor(red: 0.07, green: 0.12, blue: 0.36, alpha: 1)
 
+    /// The size of the print around it, or a little smaller when the answer
+    /// would otherwise run into the next words on the row.
+    static func font(for text: String, in rect: CGRect) -> UIFont {
+        let font = EditorViewModel.textFont(size: min(max(rect.height * 0.82, 8), 13), bold: false, for: text)
+        let width = (text as NSString).size(withAttributes: [.font: font]).width
+        let room = rect.width - inset(in: rect) * 2
+        guard width > room, room > 0 else { return font }
+        return font.withSize(max(font.pointSize * room / width, min(font.pointSize, 7)))
+    }
+
+    /// Space before the first letter. The gaps in "__年__月__日" have none to spare.
+    static func inset(in rect: CGRect) -> CGFloat { rect.width < 40 ? 0.5 : 2 }
+
+    /// Where the letters of an answer stand. The preview uses it too, so what
+    /// is shown before adding is what gets added.
+    static func baseline(in rect: CGRect) -> CGFloat { rect.minY + min(rect.height, 18) * 0.21 + 2.1 }
+
     /// A borderless, transparent text annotation sitting on the blank.
     static func textAnnotation(_ text: String, in rect: CGRect, visible: CGRect) -> PDFAnnotation {
-        let size = min(max(rect.height * 0.82, 8), 13)
-        let font = EditorViewModel.textFont(size: size, bold: false, for: text)
-        let anchor = CGRect(x: rect.minX + 2, y: rect.minY, width: rect.width, height: max(rect.height, font.lineHeight))
+        let font = font(for: text, in: rect)
+        let anchor = CGRect(x: rect.minX + inset(in: rect), y: rect.minY, width: rect.width, height: max(rect.height, font.lineHeight))
         var bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, visible: visible)
         // The letters stand just above the line, at about the height of the
         // printed label. Two points of air keep the line out of the tails of
@@ -705,9 +817,8 @@ enum FormFiller {
         // underscores as one word, which nobody could search for or check.
         // PDFKit starts drawing a little below the top edge of a note, and
         // further down for a Chinese font.
-        let baseline = rect.minY + min(rect.height, 18) * 0.21 + 2.1
-        let inset = text.containsChinese ? size * 0.1 + 2.8 : 2.2
-        bounds.origin.y = baseline + font.ascender + inset - bounds.height
+        let inset = text.containsChinese ? font.pointSize * 0.1 + 2.8 : 2.2
+        bounds.origin.y = baseline(in: rect) + font.ascender + inset - bounds.height
         let annotation = PDFAnnotation(bounds: bounds, forType: .freeText, withProperties: nil)
         annotation.contents = text
         annotation.font = font

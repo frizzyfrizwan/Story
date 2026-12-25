@@ -43,12 +43,17 @@ enum OnDeviceAI {
         return String(collapsed.prefix(limit))
     }
 
+    /// The brief is shown in the app's language, whatever the form is in.
+    private static var language: String {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? " Write in Simplified Chinese." : ""
+    }
+
     static func draftBrief(from documentText: String, today: Date = .now) async -> BriefDraft? {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *), isAvailable {
             let instructions = """
             You read documents for a busy person and say what matters in plain words. \
-            Only use facts that appear in the document. Never invent dates or amounts.
+            Only use facts that appear in the document. Never invent dates or amounts.\(language)
             """
             let prompt = """
             Today is \(today.formatted(date: .long, time: .omitted)).

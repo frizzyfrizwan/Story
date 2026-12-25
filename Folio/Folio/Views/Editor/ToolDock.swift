@@ -45,6 +45,9 @@ struct ToolDock: View {
             .accessibilityLabel("Ask Folio")
         }
         .padding(6)
+        // Like a tab bar: the labels stop growing, and holding a finger on
+        // one shows it large in the middle of the screen.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .floatingSurface()
         .padding(.horizontal, 16)
     }
@@ -54,7 +57,7 @@ struct ToolDock: View {
         case .sign:
             model.activeSheet = .signaturePicker
         case .read, .markup, .text:
-            withAnimation(.snappy(duration: 0.25)) {
+            withAnimation(.unlessReduced(.snappy(duration: 0.25))) {
                 model.mode = mode
             }
         }
@@ -75,6 +78,10 @@ struct ToolDock: View {
             in: RoundedRectangle(cornerRadius: 18, style: .continuous)
         )
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: symbol)
+            Text(title)
+        }
     }
 }
 

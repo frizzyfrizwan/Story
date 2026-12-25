@@ -85,7 +85,7 @@ struct FillFormSheet: View {
                         ProgressView()
                         Text("Reading the form…")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(FolioTheme.quietInk)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if shown.isEmpty {
@@ -208,7 +208,7 @@ struct FillFormSheet: View {
             .accessibilityIdentifier("fillApply")
             Text(statusLine)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .multilineTextAlignment(.center)
         }
         .padding(16)
@@ -362,7 +362,7 @@ struct FillFormSheet: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 if field.isMark {
                     if let image = markImage(for: field) {
                         Image(uiImage: image)
@@ -518,7 +518,7 @@ struct FillPagePreview: View {
     private func pageView(_ page: Int) -> some View {
         let size = model.document.page(at: page)?.displaySize ?? PDFService.letterSize
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Page \(page + 1)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Page \(page + 1)").font(.footnote.weight(.semibold)).foregroundStyle(FolioTheme.quietInk)
             GeometryReader { proxy in
                 let scale = proxy.size.width / max(size.width, 1)
                 ZStack(alignment: .topLeading) {
@@ -528,7 +528,7 @@ struct FillPagePreview: View {
                         Color.white.overlay(ProgressView())
                     }
                     ForEach(indices.filter { items[$0].spot.pageIndex == page }, id: \.self) { index in
-                        overlay(index, scale: scale, pageHeight: size.height)
+                        overlay(index, scale: scale, pageSize: size)
                     }
                 }
             }
@@ -540,32 +540,37 @@ struct FillPagePreview: View {
     }
 
     @ViewBuilder
-    private func overlay(_ index: Int, scale: CGFloat, pageHeight: CGFloat) -> some View {
+    private func overlay(_ index: Int, scale: CGFloat, pageSize: CGSize) -> some View {
         let item = items[index]
         let rect = item.spot.rect
-        let frame = CGRect(x: rect.minX * scale, y: (pageHeight - rect.maxY) * scale, width: max(rect.width * scale, 24), height: max(rect.height * scale, 14))
+        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale, width: max(rect.width * scale, 24), height: max(rect.height * scale, 14))
         let color: Color = item.isOn ? .accentColor : (item.owner == .mine ? .orange : .gray)
         Button {
             editing = item.id
         } label: {
-            ZStack(alignment: .bottomLeading) {
+            ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 3)
                     .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
                     .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
                 if showAnswers, item.isOn {
                     if item.spot.field.isMark, let image = markImage(item.spot.field) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(height: frame.height * 1.4)
+                        // Exactly where adding puts it, not an impression of it.
+                        let mark = FormFiller.markRect(for: image, in: rect, isInitials: item.spot.field == .initials, pageBounds: CGRect(origin: .zero, size: pageSize))
+                        Image(uiImage: image).resizable()
+                            .frame(width: mark.width * scale, height: mark.height * scale)
+                            .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale)
                     } else {
+                        let font = FormFiller.font(for: item.value, in: rect)
                         Text(item.value)
-                            .font(.system(size: max(5, min(rect.height * 0.82, 13) * scale)))
+                            .font(Font(font.withSize(font.pointSize * scale)))
                             .foregroundStyle(Color(uiColor: FormFiller.inkColor))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .padding(.leading, 2)
+                            .fixedSize()
+                            .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale)
                     }
                 }
             }
-            .frame(width: frame.width, height: frame.height)
+            .frame(width: frame.width, height: frame.height, alignment: .topLeading)
         }
         .buttonStyle(.plain)
         .offset(x: frame.minX, y: frame.minY)

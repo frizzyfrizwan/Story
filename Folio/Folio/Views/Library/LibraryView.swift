@@ -93,7 +93,7 @@ struct LibraryView: View {
                 } else if query.isEmpty {
                     Label("Everything you add stays on this device. No account, no uploads.", systemImage: "lock")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
             }
             .padding(.horizontal, 16)
@@ -278,7 +278,7 @@ struct LibraryView: View {
                         .foregroundStyle(.primary)
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -306,7 +306,7 @@ struct LibraryView: View {
                         .font(.body.weight(.semibold))
                     Text("Watch Folio fill, sign and check a form with made-up details. Everything is free on it.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
@@ -344,7 +344,7 @@ struct LibraryView: View {
                             let left = record.pendingBlanks ?? 0
                             Text(left == 1 ? String(localized: "1 blank left") : String(localized: "\(left) blanks left"))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                         Spacer()
                         Text("Continue")

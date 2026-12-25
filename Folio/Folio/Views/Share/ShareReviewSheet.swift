@@ -110,7 +110,7 @@ struct ShareReviewSheet: View {
             Text(title).font(.headline)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .multilineTextAlignment(.center)
             Button("Cancel") {
                 // While checking there is nothing to go back to.
@@ -160,7 +160,7 @@ struct ShareReviewSheet: View {
                                     Text("Page \(check.pageIndex + 1)").foregroundStyle(.primary)
                                     Text(check.problem?.message ?? "")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(FolioTheme.quietInk)
                                 }
                             } icon: {
                                 Image(systemName: "eye.trianglebadge.exclamationmark").foregroundStyle(.orange)
@@ -221,7 +221,7 @@ struct ShareReviewSheet: View {
                 // Always on screen, whatever the phone's size.
                 Text("Folio can miss things. You'll see the exact copy before you send it.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
@@ -254,7 +254,7 @@ struct ShareReviewSheet: View {
                     Text(report.highRisk.count == 1 ? "1 private number found" : "\(report.highRisk.count) private numbers found")
                         .font(.body.weight(.semibold))
                     Text("ID, card or account numbers that could be used by someone else.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(FolioTheme.quietInk)
                 }
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -265,10 +265,10 @@ struct ShareReviewSheet: View {
                     Text(report.problemPages.isEmpty ? "No ID, card or account numbers found" : "No ID, card or account numbers found on the pages Folio could read")
                         .font(.body.weight(.semibold))
                     Text("Folio looks for common patterns and can miss things. Look over the copy before you send it.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(FolioTheme.quietInk)
                 }
             } icon: {
-                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(FolioTheme.quietInk)
             }
         }
     }
@@ -284,7 +284,7 @@ struct ShareReviewSheet: View {
                 Text(candidate.text).lineLimit(2)
                 Text("\(candidate.kind.title) · page \(candidate.pageIndex + 1)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
             }
         }
         .accessibilityLabel("Black out \(candidate.text), \(candidate.kind.title), page \(candidate.pageIndex + 1)")
@@ -320,11 +320,11 @@ struct ShareReviewSheet: View {
                     .font(.subheadline.weight(.semibold))
                 Text("\(file.pageCount == 1 ? String(localized: "1 page") : String(localized: "\(file.pageCount) pages")) · \(file.byteCount.fileSizeString)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                 if !file.picturePages.isEmpty {
                     Text(pictureLine(file))
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -31,7 +31,7 @@ struct SettingsView: View {
                                  ? "Fill it for me, Ask Folio, OCR and Smart Redact are unlocked."
                                  : "Fill it for me, Ask Folio, Smart Redact and more.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                     .padding(.vertical, 4)
@@ -91,7 +91,7 @@ struct SettingsView: View {
                                  ? "One finger draws, two fingers scroll."
                                  : "Only Apple Pencil draws. Fingers scroll.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                 } header: {
@@ -110,7 +110,7 @@ struct SettingsView: View {
                                 Text("Recognize text by default")
                                 Text("Pre-selects OCR when reviewing a scan.")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(FolioTheme.quietInk)
                             }
                             if !store.isPro { ProBadge() }
                         }
@@ -128,7 +128,7 @@ struct SettingsView: View {
                             Text("Everything stays on this device")
                             Text("Folio has no servers. Documents, signatures and text recognition never leave your iPhone or iPad.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     } icon: {
                         Image(systemName: "lock.shield")

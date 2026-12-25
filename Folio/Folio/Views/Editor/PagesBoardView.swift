@@ -70,7 +70,7 @@ struct PagesBoardView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(isSelecting ? "Done" : "Select") {
-                        withAnimation(.snappy) {
+                        withAnimation(.unlessReduced(.snappy)) {
                             isSelecting.toggle()
                             selection.removeAll()
                         }
@@ -334,7 +334,7 @@ private struct PageCell: View {
 
             Text("\(position + 1)")
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
         }
         .opacity(isDragging ? 0.4 : 1)
         .contentShape(Rectangle())
@@ -359,7 +359,7 @@ private struct PageDropDelegate: DropDelegate {
         guard let dragging, dragging != item,
               let from = items.firstIndex(of: dragging),
               let to = items.firstIndex(of: item) else { return }
-        withAnimation(.snappy(duration: 0.2)) {
+        withAnimation(.unlessReduced(.snappy(duration: 0.2))) {
             items.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
         }
     }

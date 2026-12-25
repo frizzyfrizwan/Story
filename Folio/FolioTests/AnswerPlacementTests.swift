@@ -12,8 +12,12 @@ final class AnswerPlacementTests: XCTestCase {
                 let baseline: CGFloat = 200
                 let page = try XCTUnwrap(PDFDocument(data: UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 400)).pdfData { context in
                     context.beginPage()
-                    let line = NSAttributedString(string: "Full name: ______________________", attributes: [.font: label, .foregroundColor: UIColor.black])
-                    line.draw(at: CGPoint(x: 60, y: baseline - label.ascender))
+                    // Placed by its baseline: how far below a point `draw(at:)`
+                    // puts the system font depends on the phone's language.
+                    let line = CTLineCreateWithAttributedString(NSAttributedString(string: "Full name: ______________________", attributes: [.font: label, .foregroundColor: UIColor.black]))
+                    context.cgContext.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+                    context.cgContext.textPosition = CGPoint(x: 60, y: baseline)
+                    CTLineDraw(line, context.cgContext)
                 })?.page(at: 0))
                 let spot = try XCTUnwrap(FormDetector.detect(on: page, pageIndex: 0, lines: FormDetector.textLines(on: page)).first)
                 for text in ["HEHEH", "王田工"] {
@@ -25,6 +29,16 @@ final class AnswerPlacementTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testALongAnswerShrinksBeforeItRunsIntoTheNextLabel() {
+        let blank = CGRect(x: 100, y: 200, width: 110, height: 14)
+        let short = FormFiller.font(for: "jane@example.com", in: blank)
+        let long = FormFiller.font(for: "jane.appleseed@example.com", in: blank)
+        XCTAssertEqual(short.pointSize, 14 * 0.82, accuracy: 0.01)
+        XCTAssertLessThan(long.pointSize, short.pointSize)
+        XCTAssertLessThanOrEqual(("jane.appleseed@example.com" as NSString).size(withAttributes: [.font: long]).width, 110)
+        XCTAssertEqual(FormFiller.font(for: String(repeating: "word ", count: 40), in: blank).pointSize, 7, accuracy: 0.01, "Never too small to read")
     }
 
     /// Someone who gets the copy can search it, and so can the check before

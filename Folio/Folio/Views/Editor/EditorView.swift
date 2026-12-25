@@ -39,16 +39,16 @@ struct EditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isFinding {
                 FindBar(model: model)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.panel(from: .top))
             } else if showsBrief, let brief = model.brief {
                 BriefCard(
                     brief: brief,
                     onFill: openFill,
                     onGoToPage: { model.goTo(page: $0) },
                     onAddToCalendar: { calendarItem = $0 },
-                    onDismiss: { withAnimation(.snappy) { model.isBriefDismissed = true } }
+                    onDismiss: { withAnimation(.unlessReduced(.snappy)) { model.isBriefDismissed = true } }
                 )
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.panel(from: .top))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -221,7 +221,7 @@ struct EditorView: View {
                         .lineLimit(1)
                     Text("Page \(model.currentPageIndex + 1) of \(model.pageCount)")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .contentTransition(.numericText())
                 }
                 .foregroundStyle(.primary)
@@ -237,6 +237,7 @@ struct EditorView: View {
                 Image(systemName: "magnifyingglass")
             }
             .accessibilityLabel("Find in document")
+            .keyboardShortcut("f")
 
             Button {
                 model.undo()
@@ -245,6 +246,7 @@ struct EditorView: View {
             }
             .disabled(!model.canUndo)
             .accessibilityLabel("Undo")
+            .keyboardShortcut("z")
 
             Button {
                 model.redo()
@@ -253,6 +255,7 @@ struct EditorView: View {
             }
             .disabled(!model.canRedo)
             .accessibilityLabel("Redo")
+            .keyboardShortcut("z", modifiers: [.command, .shift])
 
             moreMenu
         }
@@ -323,12 +326,12 @@ struct EditorView: View {
         VStack(spacing: 10) {
             if model.mode == .markup {
                 MarkupToolbar(model: model)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.panel(from: .bottom))
             }
             if let hint = modeHint {
                 Text(hint)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(.thinMaterial, in: Capsule())

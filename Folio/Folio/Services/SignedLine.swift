@@ -24,9 +24,6 @@ enum SignedLine {
             context.scaleBy(x: scale, y: scale)
             context.translateBy(x: -area.minX, y: -area.minY)
             page.draw(with: .cropBox, to: context)
-            // Printed words, such as a hint in the box, aren't a signature.
-            context.setFillColor(gray: 1, alpha: 1)
-            printed.forEach { context.fill($0) }
             return true
         }
         guard drawn else { return false }
@@ -36,6 +33,14 @@ enum SignedLine {
         for value in pixels { histogram[Int(value)] += 1 }
         let paper = histogram.indices.max { histogram[$0] < histogram[$1] } ?? 255
         var ink = pixels.map { abs(Int($0) - paper) > 70 }
+
+        // Printed words, such as a hint in the box, aren't a signature. Nor
+        // is the line itself.
+        for rect in printed.map({ $0.intersection(area) }) where !rect.isNull && !rect.isEmpty {
+            let columns = max(0, Int((rect.minX - area.minX) * scale))..<min(width, Int(((rect.maxX - area.minX) * scale).rounded(.up)))
+            let rows = max(0, height - Int(((rect.maxY - area.minY) * scale).rounded(.up)))..<min(height, height - Int((rect.minY - area.minY) * scale))
+            for row in rows { for column in columns { ink[row * width + column] = false } }
+        }
 
         // A rule across the box or down its side is part of the form.
         for row in 0..<height {

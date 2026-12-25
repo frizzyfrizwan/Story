@@ -110,7 +110,7 @@ struct SignaturePickerSheet: View {
                     .font(.body.weight(.medium))
                 Text(signature.createdAt.relativeString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -214,7 +214,7 @@ struct SignaturePadView: View {
                     Spacer()
                     Text(method == .draw ? "Sign above the line" : "Rendered in a script face")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
                 Spacer()
             }
@@ -251,7 +251,9 @@ struct SignaturePadView: View {
 
     static func renderTyped(_ text: String) -> UIImage? {
         guard !text.isEmpty else { return nil }
-        let font = UIFont(name: "SnellRoundhand-Bold", size: 120) ?? UIFont.italicSystemFont(ofSize: 120)
+        // The script font has no Chinese characters, and bold print in its
+        // place looks like a heading.
+        let font = UIFont(name: text.containsChinese ? "PingFangSC-Light" : "SnellRoundhand-Bold", size: 120) ?? UIFont.italicSystemFont(ofSize: 120)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
         let measured = (text as NSString).size(withAttributes: attributes)
         let size = CGSize(width: ceil(measured.width) + 48, height: ceil(measured.height) + 48)

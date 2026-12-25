@@ -50,25 +50,33 @@ enum DocumentBriefer {
     static func brief(
         for document: PDFDocument,
         spots: [FormFieldSpot],
+        readText: [Int: String] = [:],
         now: Date = .now,
         useModel: Bool = true
     ) async -> DocumentBrief {
-        var result = heuristic(for: document, spots: spots, now: now)
-        if useModel, let draft = await OnDeviceAI.draftBrief(from: documentText(document), today: now) {
+        var result = heuristic(for: document, spots: spots, readText: readText, now: now)
+        let text = documentText(document, readText: readText)
+        // Asked about a page without words, the model makes something up.
+        if useModel, text.filter(\.isLetter).count >= 40, let draft = await OnDeviceAI.draftBrief(from: text, today: now) {
             result = merge(result, with: draft, now: now)
+            if let known = knownKind(for: text) { result.kind = known }
         }
         return result
     }
 
-    static func documentText(_ document: PDFDocument, maxPages: Int = 15) -> String {
+    /// The words on each page, from the file or as read from its picture.
+    static func documentText(_ document: PDFDocument, readText: [Int: String] = [:], maxPages: Int = 15) -> String {
         (0..<min(document.pageCount, maxPages))
-            .compactMap { document.page(at: $0)?.string }
+            .compactMap { index -> String? in
+                let text = document.page(at: index)?.string ?? ""
+                return text.trimmed.isEmpty ? readText[index] : text
+            }
             .joined(separator: "\n")
     }
 
-    static func heuristic(for document: PDFDocument, spots: [FormFieldSpot], now: Date = .now) -> DocumentBrief {
-        let text = documentText(document)
-        let firstPage = document.page(at: 0)?.string ?? ""
+    static func heuristic(for document: PDFDocument, spots: [FormFieldSpot], readText: [Int: String] = [:], now: Date = .now) -> DocumentBrief {
+        let text = documentText(document, readText: readText)
+        let firstPage = documentText(document, readText: readText, maxPages: 1)
         // Everything "Fill it for me" offers you, signatures included.
         let roles = FormRoles(spots: spots)
         let blanks = spots.filter { roles.owner(of: $0) != .someoneElse }.count
@@ -108,11 +116,13 @@ enum DocumentBriefer {
     ]
 
     static func kind(for text: String, hasBlanks: Bool) -> String {
+        knownKind(for: text) ?? (hasBlanks ? String(localized: "Form") : String(localized: "Document"))
+    }
+
+    /// The kind the document names itself, in the reader's language.
+    static func knownKind(for text: String) -> String? {
         let lower = text.prefix(6000).lowercased()
-        for rule in kindRules where rule.keywords.contains(where: { lower.contains($0) }) {
-            return String(localized: rule.kind)
-        }
-        return hasBlanks ? String(localized: "Form") : String(localized: "Document")
+        return kindRules.first { $0.keywords.contains { lower.contains($0) } }.map { String(localized: $0.kind) }
     }
 
     static func title(from firstPageText: String) -> String {
@@ -230,7 +240,7 @@ enum DocumentBriefer {
         for keyDate in draft.keyDates {
             guard let date = parseDate(keyDate.when), date >= earliest else { continue }
             guard days.insert(calendar.startOfDay(for: date)).inserted else { continue }
-            let title = keyDate.what.isEmpty ? "Key date" : keyDate.what
+            let title = keyDate.what.isEmpty ? String(localized: "Key date") : keyDate.what
             merged.dueItems.append(DocumentBrief.DueItem(title: title, date: date))
         }
         merged.dueItems = Array(merged.dueItems.sorted { $0.date < $1.date }.prefix(3))
