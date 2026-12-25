@@ -120,10 +120,11 @@ final class StoreImageTests: XCTestCase {
 
         // Saved, then opened again in Apple's own app.
         app.buttons[isChinese ? "保存到“文件”" : "Save to Files"].firstMatch.tap()
-        let save = app.buttons[isChinese ? "存储" : "Save"].firstMatch
+        // Apple's screen can stay in the system's language.
+        let save = app.buttons.matching(NSPredicate(format: "identifier == 'DOCPicker.actionButton' OR label IN {'Save', '存储'}")).firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 30))
         // Folio's own screen closes once the file is really there.
-        let done = app.buttons["shareCopy"], replace = app.buttons[isChinese ? "替换" : "Replace"].firstMatch
+        let done = app.buttons["shareCopy"], replace = app.buttons.matching(NSPredicate(format: "label IN {'Replace', '替换'}")).firstMatch
         for _ in 0..<12 where done.exists {
             if replace.exists { replace.tap() } else if save.exists, save.isHittable { save.tap() }
             if done.waitForNonExistence(timeout: 4) { break }
@@ -133,7 +134,7 @@ final class StoreImageTests: XCTestCase {
         files.launchArguments = isChinese ? ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"] : ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         files.launch()
         let saved = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", formName, formName)).firstMatch
-        let browse = files.buttons[isChinese ? "浏览" : "Browse"].firstMatch
+        let browse = files.buttons.matching(NSPredicate(format: "label IN {'Browse', '浏览'}")).firstMatch
         if browse.waitForExistence(timeout: 10), !saved.exists { browse.tap() }
         for place in ["On My i", "我的 i", "Folio"] where !saved.waitForExistence(timeout: 3) {
             let folder = files.cells.matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier BEGINSWITH %@", place, place)).firstMatch
