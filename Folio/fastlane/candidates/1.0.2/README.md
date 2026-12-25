@@ -21,4 +21,18 @@ xcrun xcresulttool export attachments --path shots.xcresult --output-path shots
 swift fastlane/candidates/compose.swift shots out en iPhone light
 ```
 
-Use `zh` for Chinese and `en-dark` or `zh-dark` for dark captures.
+Use `zh` for Chinese and `en-dark` or `zh-dark` for dark captures. The iPad crops
+are set for the 13-inch size.
+
+## Recordings
+
+Two tests walk through a form at a pace that can be watched. They print when
+the walk starts and ends, and the film is cut there:
+
+```
+xcrun simctl io booted recordVideo --codec h264 --force raw.mov &
+TEST_RUNNER_FOLIO_STORE_IMAGES=en-movie xcodebuild test -project Folio.xcodeproj -scheme Folio \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:FolioUITests/StoreImageTests/testMovieForm
+kill -INT %1
+swift fastlane/candidates/movie.swift raw.mov form.mp4 <start> <end> iPhone
+```

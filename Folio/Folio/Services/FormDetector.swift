@@ -460,7 +460,18 @@ enum FormDetector {
                 }
                 if match.field == .date || match.field == .dateOfBirth {
                     let label = displayLabel(ns.substring(with: match.range))
-                    let parts = datePartSpots(field: match.field, label: label, tail: tailRange, line: line, pageIndex: pageIndex)
+                    var parts = datePartSpots(field: match.field, label: label, tail: tailRange, line: line, pageIndex: pageIndex)
+                    // A photo is often read as two pieces: "日期:" and "年 月 日".
+                    if parts.isEmpty, i == matches.count - 1, tail.trimmed.isEmpty || isBlankTail(tail) {
+                        let rest = lines.first { other in
+                            other.rect.minX >= line.rect.maxX - 2 && other.rect.minX - line.rect.maxX < 120
+                                && abs(other.rect.midY - line.rect.midY) < line.rect.height * 0.6
+                        }
+                        if let rest {
+                            let all = NSRange(location: 0, length: (rest.text as NSString).length)
+                            parts = datePartSpots(field: match.field, label: label, tail: all, line: rest, start: line.rect.maxX, pageIndex: pageIndex)
+                        }
+                    }
                     if !parts.isEmpty {
                         spots += parts
                         consumedLabels.insert("\(lineIndex):\(match.range.location)")
@@ -623,18 +634,18 @@ enum FormDetector {
 
     /// "日期：    年   月   日" has three blanks, each before its character.
     private static func datePartSpots(
-        field: ProfileField, label: String, tail: NSRange, line: PageTextLine, pageIndex: Int
+        field: ProfileField, label: String, tail: NSRange, line: PageTextLine, start before: CGFloat? = nil, pageIndex: Int
     ) -> [FormFieldSpot] {
         let ns = line.text as NSString
         let text = ns.substring(with: tail)
         guard text.filter({ !"年月日:_./- \t\n\r".contains($0) }).isEmpty,
               text.contains("年"), text.contains("月"), text.contains("日") else { return [] }
-        var start = line.boundsOfRange(NSRange(location: tail.location - 1, length: 1)).maxX + 1.5
+        var start = (before ?? line.boundsOfRange(NSRange(location: tail.location - 1, length: 1)).maxX) + 1.5
+        let boxes = characters(["年", "月", "日"].map { ns.range(of: $0, range: tail) }.map {
+            $0.location == NSNotFound ? .null : line.boundsOfRange($0)
+        })
         var spots: [FormFieldSpot] = []
-        for (mark, part) in [("年", FormFieldSpot.DatePart.year), ("月", .month), ("日", .day)] {
-            let range = ns.range(of: mark, range: tail)
-            guard range.location != NSNotFound else { return [] }
-            let box = line.boundsOfRange(range)
+        for ((mark, part), box) in zip([("年", FormFieldSpot.DatePart.year), ("月", .month), ("日", .day)], boxes) {
             guard !box.isNull, box.minX > start else { return [] }
             spots.append(FormFieldSpot(
                 pageIndex: pageIndex, field: field, label: "\(label) (\(mark))",
@@ -643,7 +654,32 @@ enum FormDetector {
             ))
             start = box.maxX + 1
         }
+        // The month and the day have little room and are written small. Four
+        // digits in twice that room, next to 年, come out the same size.
+        let room = min(spots[1].rect.width, spots[2].rect.width)
+        if room < 20, spots[0].rect.width > room * 2 {
+            spots[0].rect = CGRect(x: spots[0].rect.maxX - room * 2, y: spots[0].rect.minY, width: room * 2, height: spots[0].rect.height)
+        }
         return spots
+    }
+
+    /// Where 年, 月 and 日 are printed. In a file that is exact. Read from a
+    /// photo, a box also takes in the gap after its character, or the three
+    /// share one box cut in equal parts. The gaps on a form are equal, so the
+    /// places that are known give the others.
+    private static func characters(_ boxes: [CGRect]) -> [CGRect] {
+        guard boxes.count == 3, !boxes.contains(where: \.isNull) else { return boxes }
+        let width = boxes[2].height * 0.8
+        let isLoose = boxes.map { $0.width > width * 1.6 }
+        guard isLoose.contains(true) else { return boxes }
+        var (year, month, day) = (boxes[0].minX, boxes[1].minX, boxes[2].minX)
+        if isLoose[2] {
+            day = boxes[2].maxX - width
+            month = (year + day) / 2
+        } else if isLoose[0] {
+            year = max(year, month - (day - month))
+        }
+        return zip(boxes, [year, month, day]).map { CGRect(x: $1, y: $0.minY, width: width, height: $0.height) }
     }
 
     /// What follows a label must look like a blank: a colon and/or a rule,
@@ -771,10 +807,12 @@ enum FormDetector {
 
     /// A printed line to write on is often read as a dash, or as 一, the
     /// Chinese one. Left in, the blank would look filled in. Spaces of the
-    /// same length keep everything else in its place.
+    /// same length keep everything else in its place. 箱 at the end of the word
+    /// for email is easily misread too, and nothing else starts with 电子邮.
     static func withoutReadLines(_ text: String) -> String {
         let marks = "[一ー—–-]+"
-        return ["(?<=:) *\(marks)(?= *$| +[^ :]*:)", "^\(marks) +(?=[^ ])"].reduce(text) { text, pattern in
+        let email = text.replacingOccurrences(of: "电子邮[^ :](?= *:)", with: "电子邮箱", options: .regularExpression)
+        return ["(?<=:) *\(marks)(?= *$| +[^ :]*:)", "^\(marks) +(?=[^ ])", "^[ー—–-]+(?=\\p{Han})"].reduce(email) { text, pattern in
             var result = text
             while let range = result.range(of: pattern, options: .regularExpression) {
                 result.replaceSubrange(range, with: String(repeating: " ", count: result[range].utf16.count))

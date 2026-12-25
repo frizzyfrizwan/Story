@@ -184,6 +184,11 @@ final class FormKindsTests: XCTestCase {
         XCTAssertEqual(FormDetector.withoutReadLines("姓名:一"), "姓名: ")
         XCTAssertEqual(FormDetector.withoutReadLines("姓名: — 电话: 一一"), "姓名:   电话:   ")
         XCTAssertEqual(FormDetector.withoutReadLines("— 工作单位:"), "  工作单位:")
+        XCTAssertEqual(FormDetector.withoutReadLines("-工作单位:"), " 工作单位:")
+        XCTAssertEqual(FormDetector.withoutReadLines("一月租金:"), "一月租金:")
+        XCTAssertEqual(FormDetector.withoutReadLines("电子邮租:"), "电子邮箱:")
+        XCTAssertEqual(FormDetector.withoutReadLines("电子邮件:"), "电子邮箱:")
+        XCTAssertEqual(FormDetector.withoutReadLines("电子邮政服务"), "电子邮政服务")
         XCTAssertEqual(FormDetector.withoutReadLines("地址: 解放路一号"), "地址: 解放路一号")
         XCTAssertEqual(FormDetector.withoutReadLines("Phone: 415-555-0182"), "Phone: 415-555-0182")
 
@@ -193,6 +198,13 @@ final class FormKindsTests: XCTestCase {
         for field in [ProfileField.fullName, .phone, .email, .address, .dateOfBirth, .company, .signature] {
             XCTAssertTrue(fields.contains(field), "Missing \(field): \(spots.map(\.label))")
         }
+        XCTAssertEqual(spots.compactMap(\.datePart), [.year, .month, .day], "\(spots.map(\.label))")
+        let parts = spots.filter { $0.datePart != nil }.map(\.rect)
+        XCTAssertTrue(zip(parts, parts.dropFirst()).allSatisfy { $0.maxX < $1.minX }, "\(parts)")
+        XCTAssertTrue(parts.allSatisfy { $0.width >= 9 }, "\(parts)")
+        let sizes = zip(["2026", "12", "25"], parts).map { FormFiller.font(for: $0, in: $1).pointSize }
+        XCTAssertLessThan((sizes.max() ?? 0) - (sizes.min() ?? 0), 2.5, "\(sizes) \(parts)")
+        XCTAssertFalse(spots.contains { $0.label.contains("-") })
         XCTAssertTrue(spots.allSatisfy { FormRoles(spots: spots).owner(of: $0) != .someoneElse })
         XCTAssertFalse(spots.contains { $0.label.contains("经办") || $0.label.contains("审核") })
     }
