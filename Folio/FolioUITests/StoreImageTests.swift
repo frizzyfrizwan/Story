@@ -45,8 +45,11 @@ final class StoreImageTests: XCTestCase {
     }
 
     private func confirmSigning(_ app: XCUIApplication) {
-        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in ' OR label BEGINSWITH '在 '")).firstMatch
-        if sign.waitForExistence(timeout: 6) { sign.tap() }
+        // "Sign in 3 places?" or, for one line, "Sign here?".
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH '?' OR label ENDSWITH '？'")).firstMatch.waitForExistence(timeout: 10))
+        pause(1.5)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in ' OR label BEGINSWITH '在 ' OR label IN {'Sign', '签名'}"))
+            .allElementsBoundByIndex.first { $0.isHittable }?.tap()
         XCTAssertTrue(app.buttons["fillApply"].waitForNonExistence(timeout: 20))
     }
 

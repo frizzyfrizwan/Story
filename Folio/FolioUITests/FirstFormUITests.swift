@@ -156,6 +156,28 @@ final class FirstFormUITests: XCTestCase {
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
     }
 
+    /// A photo of a form with a single line to sign. One place is asked
+    /// about like several, and saying no adds nothing.
+    func testOneSignatureIsAskedAboutToo() {
+        let app = launch(["-fixture-reset", "-fixture-details", "-fixture-import", "Rental application", "-fixture-paper"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 60))
+        app.buttons["Fill it for me"].tap()
+        let apply = app.buttons["fillApply"], question = app.staticTexts["Sign here?"].firstMatch
+        XCTAssertTrue(apply.waitForExistence(timeout: 60))
+        apply.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "Folio never signs without asking")
+        snapshot("27-one-signature", app)
+        // Newer systems show the question beside the button, without Cancel.
+        let cancel = app.buttons.matching(identifier: "Cancel").allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > app.frame.midY }
+        if let cancel { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
+        XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(apply.waitForExistence(timeout: 5), "Still on the answers, with nothing added")
+        apply.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        app.buttons.matching(NSPredicate(format: "label == 'Sign'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
+    }
+
     /// Someone with nothing saved: the form can be typed in directly.
     func testAFormCanBeFilledWithoutSavingAnyDetails() {
         let app = launch(["-fixture-reset", "-fixture-import", "Rental application"])

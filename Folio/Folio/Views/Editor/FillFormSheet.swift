@@ -135,7 +135,11 @@ struct FillFormSheet: View {
             .sheet(isPresented: $showPaywall, onDismiss: {
                 // Back to the answers they had checked, and on with the tap
                 // that led here. Signing is asked about first.
-                if store.isPro { add(afterBuying: true) }
+                guard store.isPro else { return }
+                #if DEBUG
+                TaskLog.note(.carriedOn)
+                #endif
+                add()
             }) {
                 PaywallView(feature: .fillForMe, waiting: chosen.count == 1
                     ? String(localized: "1 answer is ready for this form")
@@ -457,10 +461,7 @@ struct FillFormSheet: View {
 
     /// What the button does. The offer is looked up again here, because
     /// another window can have started a form in the meantime.
-    private func add(afterBuying: Bool = false) {
-        #if DEBUG
-        if afterBuying { TaskLog.note(.carriedOn) }
-        #endif
+    private func add() {
         switch cost {
         case .pro:
             showPaywall = true
@@ -471,11 +472,8 @@ struct FillFormSheet: View {
         case .included, .firstForm, .firstFormElsewhere:
             break
         }
-        if chosenMarks.count > 1 || (afterBuying && !chosenMarks.isEmpty) {
-            confirmMarks = true
-        } else {
-            fill()
-        }
+        // Nobody signs by accident, not even in one place.
+        if chosenMarks.isEmpty { fill() } else { confirmMarks = true }
     }
 
     private func fill() {

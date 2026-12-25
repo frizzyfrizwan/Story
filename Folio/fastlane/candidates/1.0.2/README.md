@@ -26,13 +26,13 @@ are set for the 13-inch size.
 
 ## Recordings
 
-Two tests walk through a form at a pace that can be watched. They print when
-the walk starts and ends, and the film is cut there:
+`testMovieForm` and `testMoviePaper` walk through a form at a pace that can be
+watched, and print when the walk starts and ends:
 
 ```
 xcrun simctl io booted recordVideo --codec h264 --force raw.mov &
 TEST_RUNNER_FOLIO_STORE_IMAGES=en-movie xcodebuild test -project Folio.xcodeproj -scheme Folio \
   -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:FolioUITests/StoreImageTests/testMovieForm
 kill -INT %1
-swift fastlane/candidates/movie.swift raw.mov form.mp4 <start> <end> iPhone
+fastlane/candidates/movie.sh raw.mov form.mp4 <start> <end> iPhone
 ```
