@@ -176,7 +176,14 @@ final class FirstFormUITests: XCTestCase {
         snapshot("27-one-signature", app)
         // Newer systems show the question beside the button, without Cancel.
         let cancel = app.buttons.matching(identifier: "Cancel").allElementsBoundByIndex.last { $0.isHittable && $0.frame.minY > app.frame.midY }
-        if let cancel { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
+        if let cancel {
+            cancel.tap()
+        } else {
+            // Beside the question, wherever this system puts it.
+            let box = app.popovers.firstMatch.exists ? app.popovers.firstMatch.frame : question.frame.insetBy(dx: -60, dy: -120)
+            XCTAssertLessThan(abs(box.maxY - apply.frame.minY), 60, "The question is at the button that was tapped")
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: box.minY - 60)).tap()
+        }
         XCTAssertTrue(question.waitForNonExistence(timeout: 10))
         XCTAssertTrue(apply.waitForExistence(timeout: 5), "Still on the answers, with nothing added")
         apply.tap()

@@ -150,31 +150,6 @@ struct FillFormSheet: View {
                     FillItemEditor(item: $items[index], markImage: markImage(for: items[index].spot.field))
                 }
             }
-            .confirmationDialog(marksQuestion, isPresented: $confirmMarks, titleVisibility: .visible) {
-                Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
-            } message: {
-                Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
-            }
-            .confirmationDialog("Use your free form here?", isPresented: $confirmMove, titleVisibility: .visible) {
-                Button("Use it here") {
-                    movesOfferHere = true
-                    Task {
-                        // One question at a time: let this one close first.
-                        try? await Task.sleep(for: .milliseconds(400))
-                        add()
-                    }
-                }
-                Button("See Folio Pro") {
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        showPaywall = true
-                    }
-                }
-            } message: {
-                if case .firstFormElsewhere(let other) = cost {
-                    Text("You started it on “\(other.name)”. The answers there stay, and you can still change and share it.")
-                }
-            }
             .task { await load() }
             .onDisappear {
                 if !applied { model.dropHeldSteps() }
@@ -215,6 +190,33 @@ struct FillFormSheet: View {
             .buttonStyle(.borderedProminent)
             .disabled(chosen.isEmpty)
             .accessibilityIdentifier("fillApply")
+            // Asked at the button that was tapped. Attached to the whole screen,
+            // iOS 26 shows the question at the far end of it.
+            .confirmationDialog(marksQuestion, isPresented: $confirmMarks, titleVisibility: .visible) {
+                Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
+            } message: {
+                Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
+            }
+            .confirmationDialog("Use your free form here?", isPresented: $confirmMove, titleVisibility: .visible) {
+                Button("Use it here") {
+                    movesOfferHere = true
+                    Task {
+                        // One question at a time: let this one close first.
+                        try? await Task.sleep(for: .milliseconds(400))
+                        add()
+                    }
+                }
+                Button("See Folio Pro") {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        showPaywall = true
+                    }
+                }
+            } message: {
+                if case .firstFormElsewhere(let other) = cost {
+                    Text("You started it on “\(other.name)”. The answers there stay, and you can still change and share it.")
+                }
+            }
             Text(statusLine)
                 .font(.caption)
                 .foregroundStyle(FolioTheme.quietInk)
