@@ -264,23 +264,34 @@ struct FillFormSheet: View {
 
     // MARK: List
 
+    private var partyPicker: some View {
+        Picker("Filling in as", selection: Binding(
+            get: { model.formParty },
+            set: { party in
+                model.formParty = party
+                regroup()
+            }
+        )) {
+            Text(roles.needsChoice ? String(localized: "Choose…") : String(localized: "Worked out by Folio")).tag(FormParty?.none)
+            ForEach(roles.choices) { party in
+                Text(party.title).tag(Optional(party))
+            }
+        }
+    }
+
     private var list: some View {
         List {
             if roles.needsChoice || roles.choices.count > 1 {
                 Section {
-                    Picker("Filling in as", selection: Binding(
-                        get: { model.formParty },
-                        set: { party in
-                            model.formParty = party
-                            regroup()
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Filling in as").accessibilityHidden(true)
+                            partyPicker.labelsHidden()
                         }
-                    )) {
-                        Text(roles.needsChoice ? String(localized: "Choose…") : String(localized: "Worked out by Folio")).tag(FormParty?.none)
-                        ForEach(roles.choices) { party in
-                            Text(party.title).tag(Optional(party))
-                        }
+                        .barSized()
+                    } else {
+                        partyPicker
                     }
-                    .barSized()
                 } footer: {
                     Text(roles.needsChoice
                          ? "This form has lines for more than one person. Say which you are, and Folio keeps to your lines."

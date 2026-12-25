@@ -38,8 +38,8 @@ let shots: [Shot] = [
     ]),
     Shot(name: "2-sign", title: say("Sign on\nthe right line", "签在正确的位置"),
          note: say("The landlord’s line is left for the landlord.", "房东的签名处留给房东本人。"), panels: [
-        Panel(file: "store-2-sign", crop: isPad ? area(0.15, 0.3, 0.7, 0.3) : area(0.11, 0.25, 0.76, 0.25)),
-        Panel(file: "store-2-sign", crop: isPad ? area(0.15, 0.6, 0.7, 0.16) : area(0, 0.785, 1, 0.165)),
+        Panel(file: "store-2-sign", crop: isPad ? area(0.272, 0.362, 0.446, 0.228) : area(0.11, 0.25, 0.76, 0.25)),
+        Panel(file: "store-2-sign", crop: isPad ? area(0.222, 0.632, 0.556, 0.104) : area(0, 0.785, 1, 0.165)),
     ]),
     Shot(name: "3-check", title: say("Check before\nyou share", "发送前先检查"),
          note: say("Folio Pro blacks these out for you.\nDrawing your own boxes is free.", "Folio Pro 可自动遮盖这些号码，自己画框遮盖免费。"), panels: [

@@ -100,6 +100,8 @@ struct LibraryView: View {
                     Label("Everything you add stays on this device. No account, no uploads.", systemImage: "lock")
                         .font(.footnote)
                         .foregroundStyle(FolioTheme.quietInk)
+                        // On a small phone the add button sits beside it.
+                        .padding(.trailing, 72)
                 }
             }
             .padding(.horizontal, 16)
