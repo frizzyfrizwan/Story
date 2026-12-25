@@ -12,6 +12,7 @@ struct FillFormSheet: View {
     @Environment(StoreService.self) private var store
     @Environment(FirstFormOffer.self) private var offer
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var items: [EditorViewModel.FillItem] = []
     @State private var unreadPages: [Int] = []
@@ -297,7 +298,7 @@ struct FillFormSheet: View {
                         Label("Add your details once", systemImage: "person.crop.circle.badge.plus")
                     }
                 } footer: {
-                    Text("Your name, email, phone and address stay on this phone. Folio types them into forms for you.")
+                    Text("Your name, email, phone and address stay on this device. Folio types them into forms for you.")
                 }
             }
             if !unreadPages.isEmpty {
@@ -377,11 +378,14 @@ struct FillFormSheet: View {
                         .font(.subheadline.weight(.medium))
                     }
                 } else {
-                    TextField(field.title, text: item.value)
+                    // At the largest text sizes an answer takes the lines it
+                    // needs, so all of it can be checked.
+                    TextField(field.title, text: item.value, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
                         .font(.body)
                         .textInputAutocapitalization(field == .email ? .never : .words)
                         .keyboardType(field == .email ? .emailAddress : (field == .phone ? .phonePad : .default))
                         .onChange(of: item.wrappedValue.value) { old, newValue in
+                            if newValue.contains("\n") { item.wrappedValue.value = newValue.replacingOccurrences(of: "\n", with: "") }
                             if old.trimmed.isEmpty, !newValue.trimmed.isEmpty { item.wrappedValue.isOn = true }
                         }
                 }

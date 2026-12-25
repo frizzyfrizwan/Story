@@ -91,7 +91,7 @@ struct LibraryView: View {
                         }
                     }
                 } else if query.isEmpty {
-                    Label("Everything you add stays on this iPhone. No account, no uploads.", systemImage: "lock")
+                    Label("Everything you add stays on this device. No account, no uploads.", systemImage: "lock")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

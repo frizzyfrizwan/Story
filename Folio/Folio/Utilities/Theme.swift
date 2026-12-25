@@ -12,6 +12,9 @@ enum FolioTheme {
     static var subtle: Color { Color(uiColor: .tertiarySystemFill) }
     static var ink: Color { Color.primary }
     static var pro: Color { Color(red: 0.98, green: 0.62, blue: 0.14) }
+    /// Quieter than body text and still easy to read. For prices and terms,
+    /// where the system's secondary grey is too faint.
+    static var quietInk: Color { Color.primary.opacity(0.66) }
     /// The Pro accent dark enough to read as text or a thin symbol.
     static var proInk: Color {
         Color(uiColor: UIColor { traits in

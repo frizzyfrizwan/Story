@@ -2114,12 +2114,12 @@
         }
       }
     },
-    "Everything you add stays on this iPhone. No account, no uploads." : {
+    "Everything you add stays on this device. No account, no uploads." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你添加的所有内容都保留在此 iPhone 上。无需账户，不会上传。"
+            "value" : "你添加的所有内容都保留在此设备上。无需账户，不会上传。"
           }
         }
       }
@@ -2550,12 +2550,12 @@
         }
       }
     },
-    "Folio uses these to fill in forms. They stay on this phone and are never sent anywhere." : {
+    "Folio uses these to fill in forms. They stay on this device and are never sent anywhere." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Folio 会用这些信息填写表格。它们保留在此手机上，从不发送到任何地方。"
+            "value" : "Folio 会用这些信息填写表格。它们保留在此设备上，从不发送到任何地方。"
           }
         }
       }
@@ -5841,12 +5841,12 @@
         }
       }
     },
-    "What Fill it for me types into forms. Stays on this phone." : {
+    "What Fill it for me types into forms. Stays on this device." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "“帮我填写”会填入表格的内容。仅保存在此手机上。"
+            "value" : "“帮我填写”会填入表格的内容。仅保存在此设备上。"
           }
         }
       }
@@ -6151,12 +6151,12 @@
         }
       }
     },
-    "Your name, email, phone and address stay on this phone. Folio types them into forms for you." : {
+    "Your name, email, phone and address stay on this device. Folio types them into forms for you." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你的姓名、电子邮件、电话和地址都保留在此手机上。Folio 会帮你填入表格。"
+            "value" : "你的姓名、电子邮件、电话和地址都保留在此设备上。Folio 会帮你填入表格。"
           }
         }
       }

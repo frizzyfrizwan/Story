@@ -19,7 +19,7 @@ struct MeProfileView: View {
             } header: {
                 Text("You")
             } footer: {
-                Text("Folio uses these to fill in forms. They stay on this phone and are never sent anywhere.")
+                Text("Folio uses these to fill in forms. They stay on this device and are never sent anywhere.")
             }
 
             Section("Contact") {

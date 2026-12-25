@@ -108,7 +108,7 @@ struct PaywallView: View {
                 .accessibilityAddTraits(.isHeader)
             Text(pitch)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if let waiting, !isSubscriber {
@@ -141,7 +141,7 @@ struct PaywallView: View {
                 HStack(spacing: 10) {
                     ProgressView()
                     Text("Getting prices from the App Store…")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, minHeight: 80)
@@ -165,7 +165,7 @@ struct PaywallView: View {
             if isSubscriber, store.plan(.lifetime) == nil {
                 Text("Lifetime isn't on sale right now. Your yearly plan carries on as it is.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .multilineTextAlignment(.center)
             }
             ForEach(isSubscriber ? store.plans.filter { $0.id == .lifetime } : store.plans) { plan in
@@ -181,7 +181,7 @@ struct PaywallView: View {
                 .font(.headline)
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
             Button("Try again") {
                 Task { await store.loadPlans() }
             }
@@ -233,7 +233,7 @@ struct PaywallView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.body.weight(.semibold))
                 Text(price).font(.body.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Text(detail).font(.caption).foregroundStyle(FolioTheme.quietInk)
             }
         } else {
             VStack(alignment: .leading, spacing: 3) {
@@ -244,7 +244,7 @@ struct PaywallView: View {
                 }
                 Text(detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -287,7 +287,7 @@ struct PaywallView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(feature == nil ? "In Folio Pro" : "Also in Folio Pro")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .accessibilityAddTraits(.isHeader)
             ForEach(otherFeatures) { item in
                 Label {
@@ -317,7 +317,7 @@ struct PaywallView: View {
             .font(.caption.weight(.medium))
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(FolioTheme.quietInk)
     }
 
     // MARK: Buying
@@ -341,14 +341,14 @@ struct PaywallView: View {
                 .accessibilityIdentifier("paywallBuy")
                 Text(terms(plan))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .multilineTextAlignment(.center)
             }
             Button { dismiss() } label: {
                 VStack(spacing: 1) {
                     Text(freeWay).font(.subheadline.weight(.medium))
                     if feature != nil, !isSubscriber {
-                        Text("Your changes stay here.").font(.caption).foregroundStyle(.secondary)
+                        Text("Your changes stay here.").font(.caption).foregroundStyle(FolioTheme.quietInk)
                     }
                 }
                 .frame(minHeight: 44)
@@ -360,7 +360,7 @@ struct PaywallView: View {
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 20)
         .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.bottom, 8)
         .background(.bar)
     }
 

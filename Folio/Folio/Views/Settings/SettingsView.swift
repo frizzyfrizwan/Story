@@ -80,7 +80,7 @@ struct SettingsView: View {
                         Label("My details", systemImage: "person.crop.circle")
                     }
                 } footer: {
-                    Text("What Fill it for me types into forms. Stays on this phone.")
+                    Text("What Fill it for me types into forms. Stays on this device.")
                 }
 
                 Section {
