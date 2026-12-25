@@ -1,0 +1,163 @@
+import XCTest
+
+/// The whole job as a new person does it, on made-up forms: practice, one
+/// real form for free, a cancelled share, a restart, and the next form.
+final class FirstFormUITests: XCTestCase {
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private func launch(_ arguments: [String], store: String = "both") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments + ["-store-scenario", store, "-task-log"]
+        app.launch()
+        return app
+    }
+
+    private func snapshot(_ name: String, _ app: XCUIApplication) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// Adds the answers, saying yes when Folio asks about signing.
+    private func addAnswers(_ app: XCUIApplication) {
+        let apply = app.buttons["fillApply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 30))
+        apply.tap()
+        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
+        if sign.waitForExistence(timeout: 4) { sign.tap() }
+        XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
+    }
+
+    private func makeCopy(_ app: XCUIApplication) {
+        let share = app.buttons["Share or save a copy"]
+        app.buttons["More"].tap()
+        // A document that is still sliding in can swallow the first tap.
+        if !share.waitForExistence(timeout: 5) { app.buttons["More"].tap() }
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        let make = app.buttons["makeCopy"]
+        XCTAssertTrue(make.waitForExistence(timeout: 60))
+        make.tap()
+        XCTAssertTrue(app.navigationBars["Your copy"].waitForExistence(timeout: 90))
+    }
+
+    private func saveToFiles(_ app: XCUIApplication, cancel: Bool) {
+        app.buttons["Save to Files"].tap()
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Apple's save screen")
+        if cancel {
+            // iOS 17 opens Apple's screen inside a folder, without Cancel.
+            if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() } else { app.swipeDown(velocity: .fast) }
+            XCTAssertTrue(app.navigationBars["Your copy"].waitForExistence(timeout: 10), "Cancelling comes back to the copy")
+            return
+        }
+        // Apple's screen ignores Save while it is still reading the folder,
+        // and asks about a name that is there from an earlier run.
+        let copy = app.navigationBars["Your copy"], replace = app.buttons["Replace"].firstMatch
+        for _ in 0..<12 where copy.exists {
+            if replace.exists { replace.tap() } else if save.exists, save.isHittable { save.tap() }
+            if copy.waitForNonExistence(timeout: 4) { break }
+        }
+        XCTAssertFalse(copy.exists)
+    }
+
+    func testAFirstFormIsFreeAndTheNextOneOffersPro() {
+        // A new install: no paywall, and the offer is on the first screen.
+        var app = launch(["-fixture-reset"])
+        XCTAssertTrue(app.buttons["homeFill"].waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Your first form is free", in: app).exists)
+        XCTAssertFalse(app.buttons["paywallBuy"].exists)
+        snapshot("20-new-home", app)
+
+        // The practice form, start to finish.
+        app.buttons["homeSample"].tap()
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["fillOffer"].exists, "Practice is separate from the free form")
+        addAnswers(app)
+        makeCopy(app)
+        saveToFiles(app, cancel: false)
+        app.terminate()
+
+        // A real form arrives from another app and opens straight away.
+        app = launch(["-fixture-details", "-fixture-import", "Rental application"])
+        XCTAssertTrue(text("Rental application", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.staticTexts["fillOffer"].label, "Your first form is free. No trial or payment details.")
+        XCTAssertFalse(text("PRO", in: app).exists)
+        let name = app.textFields.matching(NSPredicate(format: "value == %@", "Jane Appleseed")).firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(" Reyes")
+        snapshot("21-first-form", app)
+        addAnswers(app)
+        snapshot("22-first-form-filled", app)
+
+        // Changing their mind about saving costs nothing.
+        makeCopy(app)
+        snapshot("23-first-copy", app)
+        saveToFiles(app, cancel: true)
+        app.terminate()
+
+        // Folio is opened again: the answers are there and it is still free.
+        app = launch([])
+        XCTAssertTrue(text("Your first form is free", in: app).waitForExistence(timeout: 20))
+        XCTAssertFalse(text("Not finished", in: app).exists, "Only other people's lines are left, so nothing asks to be continued")
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Rental application'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Rename Rental application"].waitForExistence(timeout: 20))
+        makeCopy(app)
+        saveToFiles(app, cancel: false)
+        app.terminate()
+
+        // The next real form: everything is shown, and Pro is offered.
+        app = launch(["-fixture-import", "Lease renewal"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
+        app.buttons["fillApply"].tap()
+        XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
+        XCTAssertTrue(text("Fill your next form", in: app).exists)
+        XCTAssertTrue(text("answers are ready for this form", in: app).exists)
+        XCTAssertTrue(app.buttons["Start 7 days free"].exists || text("Start 7 days free", in: app).exists)
+        XCTAssertTrue(text("then $19.99 a year", in: app).exists, "The full price is next to the button")
+        snapshot("24-second-form-paywall", app)
+
+        // No thanks: the answers are still listed, and the page can be typed on.
+        app.buttons["paywallContinueFree"].tap()
+        XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 10))
+        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["Text"].tap()
+        XCTAssertTrue(text("Tap a line to retype it", in: app).waitForExistence(timeout: 10))
+        app.buttons["Read"].tap()
+
+        // Yes please: back to the answers, and signing is asked about first.
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
+        app.buttons["fillApply"].tap()
+        XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
+        app.buttons["paywallBuy"].tap()
+        let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
+        XCTAssertTrue(sign.waitForExistence(timeout: 15), "Buying never signs by itself")
+        snapshot("25-bought-and-asked", app)
+        sign.tap()
+        XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
+    }
+
+    /// Someone with nothing saved: the form can be typed in directly.
+    func testAFormCanBeFilledWithoutSavingAnyDetails() {
+        let app = launch(["-fixture-reset", "-fixture-import", "Rental application"])
+        XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
+        app.buttons["Fill it for me"].tap()
+        XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
+        snapshot("26-no-details-yet", app)
+    }
+}
