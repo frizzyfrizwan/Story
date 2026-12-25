@@ -3,7 +3,11 @@ import XCTest
 /// The whole job as a new person does it, on made-up forms: practice, one
 /// real form for free, a cancelled share, a restart, and the next form.
 final class FirstFormUITests: XCTestCase {
-    override func setUpWithError() throws { continueAfterFailure = false }
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        // One long walk through the app; busy machines need the time.
+        executionTimeAllowance = 600
+    }
 
     private func launch(_ arguments: [String], store: String = "both") -> XCUIApplication {
         let app = XCUIApplication()
@@ -59,9 +63,9 @@ final class FirstFormUITests: XCTestCase {
         }
         // Apple's screen ignores Save while it is still reading the folder,
         // and asks about a name that is there from an earlier run.
-        let copy = app.navigationBars["Your copy"], replace = app.buttons["Replace"].firstMatch
+        let copy = app.navigationBars["Your copy"], both = app.buttons["Keep Both"].firstMatch, replace = app.buttons["Replace"].firstMatch
         for _ in 0..<12 where copy.exists {
-            if replace.exists { replace.tap() } else if save.exists, save.isHittable { save.tap() }
+            if both.exists { both.tap() } else if replace.exists { replace.tap() } else if save.exists, save.isHittable { save.tap() }
             if copy.waitForNonExistence(timeout: 4) { break }
         }
         XCTAssertFalse(copy.exists)

@@ -11,6 +11,9 @@ struct FormRoles {
     private let signingParties: [Int: Set<FormParty>]
     private let unnamedMarks: [Int: Int]
     private let present: [FormParty]
+    /// A second "Applicant signature" on the same page is another applicant's,
+    /// or a second place for you: only the reader knows. Its row, too.
+    private let laterRows: Set<UUID>
 
     init(spots: [FormFieldSpot], me: FormParty? = nil) {
         self.me = me
@@ -26,6 +29,20 @@ struct FormRoles {
         signingParties = signing
         unnamedMarks = unnamed
         present = order
+        laterRows = Self.laterRows(in: spots)
+    }
+
+    private static func laterRows(in spots: [FormFieldSpot]) -> Set<UUID> {
+        let marks = Dictionary(grouping: spots.filter { $0.field == .signature && $0.party != nil }) { "\($0.pageIndex) \($0.party!.rawValue)" }
+        let later = marks.values.flatMap { $0.sorted { $0.rect.midY == $1.rect.midY ? $0.rect.minX < $1.rect.minX : $0.rect.midY > $1.rect.midY }.dropFirst() }
+        return Set(later.flatMap { mark in
+            spots.filter { spot in
+                spot.id == mark.id || (
+                    spot.pageIndex == mark.pageIndex && !spot.field.isMark
+                        && spot.rect.minY < mark.rect.maxY && spot.rect.maxY > mark.rect.minY
+                )
+            }.map(\.id)
+        })
     }
 
     /// People this form has lines for that the reader could be.
@@ -47,6 +64,11 @@ struct FormRoles {
     }
 
     func owner(of spot: FormFieldSpot) -> Owner {
+        let owner = namedOwner(of: spot)
+        return owner == .mine && laterRows.contains(spot.id) ? .unsure : owner
+    }
+
+    private func namedOwner(of spot: FormFieldSpot) -> Owner {
         guard let party = spot.party else {
             // Two bare "Signature" lines on one page belong to two people.
             return spot.field.isMark && (unnamedMarks[spot.pageIndex] ?? 0) > 1 ? .unsure : .mine

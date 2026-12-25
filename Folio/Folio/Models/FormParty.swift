@@ -63,7 +63,9 @@ enum FormParty: String, CaseIterable, Identifiable, Codable {
         (.office, ["office use", "official use", "for office", "staff use", "internal use", "staff only", "admin use",
                    "do not write", "approved by", "reviewed by", "received by", "processed by",
                    "工作人员填写", "仅供工作人员", "工作人员", "办公专用", "以下由", "经办人", "审核人", "审批人", "审核意见", "审批意见", "负责人"]),
-        (.coApplicant, ["co-applicant", "co applicant", "coapplicant", "joint applicant", "second applicant", "co-tenant", "co tenant",
+        (.coApplicant, ["co-applicant", "co applicant", "coapplicant", "joint applicant", "second applicant", "additional applicant", "other applicant",
+                        "co-tenant", "co tenant", "joint tenant", "second tenant", "additional tenant", "other tenant",
+                        "joint borrower", "second borrower", "joint buyer", "second buyer", "第二申请人", "第二承租人", "第二借款人",
                         "co-borrower", "co borrower", "co-signer", "cosigner", "co signer", "co-buyer", "共同申请人", "共同借款人", "共同承租人"]),
         (.contact, ["emergency contact", "emergency", "next of kin", "reference", "references", "beneficiary", "physician", "doctor",
                     "紧急联系人", "紧急联络人", "受益人", "证明人"]),
@@ -90,13 +92,18 @@ enum FormParty: String, CaseIterable, Identifiable, Codable {
         (.partyB, ["party b", "乙方"]),
     ]
 
+    /// "Applicant 2", "Tenant #2", "申请人二": the same kind of person as you,
+    /// but not you. "Applicant 1" stays the applicant.
+    private static let laterPerson = #"(?<![A-Za-z])(?:applicant|tenant|lessee|resident|renter|occupant|borrower|buyer|purchaser|signer|signatory|customer|client|member|participant|employee|student|patient|owner|parent|guardian)(?:['’]?s)?[ \-]*(?:#|no\.?|number)?[ \-]*(?:[2-9]|two|three|four|ii|iii|b)(?![A-Za-z0-9])(?![ \-]*(?:years?|months?|weeks?|days?|copies|pages?|forms?)\b)|(?:申请人|承租人|借款人|租客|租户|买方|客户|乙方)[ ]*(?:二|三|四|[2-9](?!\d))"#
+
     private static let patterns: [(FormParty, NSRegularExpression)] = words.map { party, list in
         let pieces = list.map { word -> String in
             let escaped = NSRegularExpression.escapedPattern(for: word).replacingOccurrences(of: " ", with: #"[ \-]+"#)
             let isLatin = word.unicodeScalars.allSatisfy { $0.isASCII }
             return isLatin ? "(?<![A-Za-z])\(escaped)(?:['’]?s)?(?![A-Za-z])" : escaped
         }
-        return (party, try! NSRegularExpression(pattern: "(?i)" + pieces.joined(separator: "|")))
+        let all = party == .coApplicant ? pieces + [laterPerson] : pieces
+        return (party, try! NSRegularExpression(pattern: "(?i)" + all.joined(separator: "|")))
     }
 
     /// The party a label or heading names, or nil when it names none.
