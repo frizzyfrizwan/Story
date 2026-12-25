@@ -18,9 +18,14 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build & test (iOS Simulator)
+    name: Build & test (${{ matrix.device }} Simulator)
     runs-on: macos-15
     timeout-minutes: 45
+    # Side by side: one after the other no longer fits the time limit.
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
     permissions:
       contents: write
     steps:
@@ -40,7 +45,14 @@ jobs:
         id: sim
         run: |
           xcrun simctl list devices available
-          NAME=$(xcrun simctl list devices available iPhone | grep -oE 'iPhone [0-9]+( Pro| Pro Max| Plus)?' | sort -V | tail -1)
+          if [ "${{ matrix.device }}" = iPad ]; then
+            NAME=$(xcrun simctl list devices available iPad | grep -oE 'iPad Pro 13-inch \(M[0-9]+\)' | sort -V | tail -1)
+            if [ -z "$NAME" ]; then
+              NAME=$(xcrun simctl list devices available iPad | grep -oE 'iPad Pro \(12\.9-inch\) \([0-9a-z]+ generation\)' | sort -V | tail -1)
+            fi
+          else
+            NAME=$(xcrun simctl list devices available iPhone | grep -oE 'iPhone [0-9]+( Pro| Pro Max| Plus)?' | sort -V | tail -1)
+          fi
           echo "Simulator: $NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
@@ -56,6 +68,7 @@ jobs:
             2>&1 | tee build.log
 
       - name: Test
+        if: matrix.device == 'iPhone'
         run: |
           set -o pipefail
           xcodebuild test-without-building \
@@ -66,24 +79,14 @@ jobs:
             -resultBundlePath TestResults.xcresult \
             2>&1 | tee test.log
 
-      - name: Pick an iPad simulator
-        id: ipad
-        run: |
-          NAME=$(xcrun simctl list devices available iPad | grep -oE 'iPad Pro 13-inch \(M[0-9]+\)' | sort -V | tail -1)
-          if [ -z "$NAME" ]; then
-            NAME=$(xcrun simctl list devices available iPad | grep -oE 'iPad Pro \(12\.9-inch\) \([0-9a-z]+ generation\)' | sort -V | tail -1)
-          fi
-          echo "iPad simulator: $NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-
       - name: UI tests on iPad
-        if: steps.ipad.outputs.name != ''
+        if: matrix.device == 'iPad'
         run: |
           set -o pipefail
           xcodebuild test-without-building \
             -project Folio/Folio.xcodeproj \
             -scheme Folio \
-            -destination "platform=iOS Simulator,name=${{ steps.ipad.outputs.name }}" \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -only-testing:FolioUITests \
             -derivedDataPath DerivedData \
             -resultBundlePath TestResults-iPad.xcresult \
@@ -111,7 +114,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.device }}
           path: screenshots
           if-no-files-found: ignore
 
@@ -120,25 +123,28 @@ jobs:
         continue-on-error: true
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          DEVICE: ${{ matrix.device }}
         run: |
           set -x
-          [ -f screenshots/iPhone/01-brief.png ] || exit 0
-          git fetch origin "$HEAD_REF"
-          git checkout -B "$HEAD_REF" "origin/$HEAD_REF"
-          for device in iPhone iPad; do
-            [ -d "screenshots/$device" ] || continue
-            mkdir -p "Folio/Screenshots/$device"
-            cp screenshots/$device/*.png "Folio/Screenshots/$device/"
+          [ -f "screenshots/$DEVICE/01-brief.png" ] || exit 0
+          # The other device's job may push at the same moment, so try again on top of it.
+          for attempt in 1 2 3; do
+            git fetch origin "$HEAD_REF"
+            git checkout -B "$HEAD_REF" "origin/$HEAD_REF"
+            mkdir -p "Folio/Screenshots/$DEVICE"
+            cp "screenshots/$DEVICE/"*.png "Folio/Screenshots/$DEVICE/"
+            git add "Folio/Screenshots/$DEVICE"
+            if git diff --cached --quiet; then
+              echo "Screenshots unchanged"
+              exit 0
+            fi
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "ci: update $DEVICE simulator screenshots [skip ci]"
+            git push origin "$HEAD_REF" && exit 0
+            sleep $((attempt * 5))
           done
-          git add Folio/Screenshots
-          if git diff --cached --quiet; then
-            echo "Screenshots unchanged"
-            exit 0
-          fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "ci: update simulator screenshots [skip ci]"
-          git push origin "$HEAD_REF"
+          exit 1
 
       - name: Summarize compiler errors
         if: failure()
@@ -152,7 +158,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-logs
+          name: xcodebuild-logs-${{ matrix.device }}
           path: |
             build.log
             test.log
