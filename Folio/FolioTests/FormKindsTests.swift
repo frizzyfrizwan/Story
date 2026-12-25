@@ -117,8 +117,8 @@ final class FormKindsTests: XCTestCase {
                 XCTAssertEqual(before.filter(\.field.isMark).count, 2, name)
                 let mark = try XCTUnwrap(SignaturePadView.renderTyped("Jane Appleseed")?.trimmedToOpaqueBounds())
                 // Their own row: the line, and the date that goes with it.
-                let line = before.filter(\.field.isMark)[form.signs]
-                let own = [line, try XCTUnwrap(before.filter { $0.field == .date }[form.signs])]
+                let signed = before.filter(\.field.isMark)[form.signs]
+                let own = [signed, try XCTUnwrap(before.filter { $0.field == .date }[form.signs])]
                 let items = EditorViewModel.fillItems(for: before, profile: SampleForm.profile(.english), me: form.me).map { item in
                     var item = item
                     item.isOn = own.contains { $0.id == item.spot.id }
