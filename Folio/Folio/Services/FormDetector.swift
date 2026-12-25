@@ -689,7 +689,14 @@ enum FormFiller {
         let size = min(max(rect.height * 0.82, 8), 13)
         let font = EditorViewModel.textFont(size: size, bold: false, for: text)
         let anchor = CGRect(x: rect.minX + 2, y: rect.minY, width: rect.width, height: max(rect.height, font.lineHeight))
-        let bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, visible: visible)
+        var bounds = EditorViewModel.textBounds(for: text, font: font, anchoredTo: anchor, cover: nil, visible: visible)
+        // The letters stand where the printed label's do, about a fifth of
+        // the way up its line, instead of hanging from the top of it. PDFKit
+        // starts drawing a little below the top edge of a note, further down
+        // for a Chinese font.
+        let baseline = rect.minY + min(rect.height, 18) * 0.21 + 0.3
+        let inset = text.containsChinese ? size * 0.1 + 2.8 : 2.2
+        bounds.origin.y = baseline + font.ascender + inset - bounds.height
         let annotation = PDFAnnotation(bounds: bounds, forType: .freeText, withProperties: nil)
         annotation.contents = text
         annotation.font = font
