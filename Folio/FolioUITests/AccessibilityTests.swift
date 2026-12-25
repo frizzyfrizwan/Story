@@ -19,13 +19,32 @@ final class AccessibilityTests: XCTestCase {
         return app
     }
 
+    /// In small groups, because Apple gives each audit a short fixed time that
+    /// a slow machine doesn't meet for all of them at once.
     private func audit(_ screen: String, _ app: XCUIApplication) throws {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
-        try app.performAccessibilityAudit(for: [.contrast, .hitRegion, .sufficientElementDescription, .elementDetection, .trait, .dynamicType, .textClipped]) { issue in
+        let groups: [XCUIAccessibilityAuditType] = [
+            .contrast, [.hitRegion, .elementDetection], [.sufficientElementDescription, .trait], [.dynamicType, .textClipped],
+        ]
+        for group in groups {
+            do {
+                try audit(screen, app, for: group)
+            } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+                // Out of time: once more. A second time fails the test.
+                print("AUDIT \(screen): out of time, trying again")
+                try audit(screen, app, for: group)
+            }
+        }
+    }
+
+    private func audit(_ screen: String, _ app: XCUIApplication, for types: XCUIAccessibilityAuditType) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: types) { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) “\($0.label.prefix(60))” \($0.identifier) \($0.frame.integral)" } ?? "no element"
-            self.issues.append("\(screen) | \(issue.compactDescription) | \(element)")
+            found.append("\(screen) | \(issue.compactDescription) | \(element)")
             return true
         }
+        issues += found
     }
 
     private func report() {
