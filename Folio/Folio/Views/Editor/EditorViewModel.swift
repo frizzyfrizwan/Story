@@ -609,7 +609,7 @@ final class EditorViewModel {
         let pages = sorted.compactMap { document.page(at: $0) }
         guard !pages.isEmpty else { return }
         guard pages.count < document.pageCount else {
-            toast = .info("A document needs at least one page.")
+            toast = .info(String(localized: "A document needs at least one page."))
             return
         }
         perform(pages.count == 1 ? String(localized: "Delete page") : String(localized: "Delete pages"), structural: true, redo: { [self] in
@@ -718,7 +718,7 @@ final class EditorViewModel {
             }
             insert(document: scanned, at: index ?? (currentPageIndex + 1), name: String(localized: "Add pages"))
             endSample()
-            toast = .success(scanned.pageCount == 1 ? "1 page added" : "\(scanned.pageCount) pages added")
+            toast = .success(scanned.pageCount == 1 ? String(localized: "1 page added") : String(localized: "\(scanned.pageCount) pages added"))
             Haptics.success()
         } catch {
             toast = .error(error.localizedDescription)
@@ -730,7 +730,7 @@ final class EditorViewModel {
             let other = try library.loadExternalPDF(at: url)
             insert(document: other, at: index ?? (currentPageIndex + 1), name: String(localized: "Merge"))
             endSample()
-            toast = .success(other.pageCount == 1 ? "1 page merged" : "\(other.pageCount) pages merged")
+            toast = .success(other.pageCount == 1 ? String(localized: "1 page merged") : String(localized: "\(other.pageCount) pages merged"))
             Haptics.success()
         } catch {
             toast = .error(error.localizedDescription)

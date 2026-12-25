@@ -455,7 +455,7 @@ struct LibraryView: View {
             toast = .error(String(localized: "Those photos couldn't be loaded."))
             return
         }
-        scanDraft = ScanDraft(images: images, suggestedName: ScanPipeline.suggestedName(prefix: "Photos"), isScan: false)
+        scanDraft = ScanDraft(images: images, suggestedName: ScanPipeline.suggestedName(prefix: String(localized: "Photos")), isScan: false)
     }
 
     private func createSample() async {

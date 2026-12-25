@@ -6,7 +6,7 @@ enum ScanPipeline {
     enum ScanError: LocalizedError {
         case empty
 
-        var errorDescription: String? { "No pages could be created from those images." }
+        var errorDescription: String? { String(localized: "No pages could be created from those images.") }
     }
 
     struct Page {
@@ -55,9 +55,9 @@ enum ScanPipeline {
     }
 
     /// Suggested document name for a new scan.
-    static func suggestedName(prefix: String = "Scan") -> String {
+    static func suggestedName(prefix: String = String(localized: "Scan")) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "d MMM yyyy, HH.mm"
+        formatter.dateFormat = String(localized: "d MMM yyyy, HH.mm", comment: "The date in the name of a new scan. No slashes or colons: it becomes a file name.")
         return "\(prefix) \(formatter.string(from: .now))"
     }
 }

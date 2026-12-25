@@ -143,13 +143,13 @@ struct SignaturePadView: View {
     @State private var method: Method = .draw
     @State private var drawing = PKDrawing()
     @State private var typed = ""
-    @State private var label = "Signature"
+    @State private var label = String(localized: "Signature")
 
     enum Method: String, CaseIterable, Identifiable {
-        case draw = "Draw"
-        case type = "Type"
+        case draw, type
 
         var id: String { rawValue }
+        var title: LocalizedStringKey { self == .draw ? "Draw" : "Type" }
     }
 
     private var canSave: Bool {
@@ -163,7 +163,7 @@ struct SignaturePadView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Picker("Method", selection: $method) {
-                    ForEach(Method.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Method.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
