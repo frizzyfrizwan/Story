@@ -9,6 +9,13 @@ final class FirstFormUITests: XCTestCase {
         executionTimeAllowance = 600
     }
 
+    /// The other tests open a form with the same name, and need it empty.
+    override func tearDownWithError() throws {
+        let app = launch(["-fixture-reset"])
+        _ = app.buttons["homeFill"].waitForExistence(timeout: 20)
+        app.terminate()
+    }
+
     private func launch(_ arguments: [String], store: String = "both") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments + ["-store-scenario", store, "-task-log"]
