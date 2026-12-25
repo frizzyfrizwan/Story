@@ -91,7 +91,7 @@ swift Tools/make-license.swift issue <private-hex> customer@example.com lifetime
 swift Tools/make-license.swift verify <public-hex> VIGIL-…
 ```
 
-The production public key is embedded; the private key lives only with the owner and in the fulfilment worker's secrets. `Tools/fulfilment/` is a Cloudflare Worker that turns Lemon Squeezy orders into keys automatically.
+The production public keys are embedded (`LicenseVerifier.productionPublicKeyHexes`: one for store orders, one for licences the owner issues by hand); the private keys live only with the owner and in the fulfilment worker's secrets. `Tools/fulfilment/` is a Cloudflare Worker that turns Lemon Squeezy orders into keys automatically.
 
 ## Known limitations
 

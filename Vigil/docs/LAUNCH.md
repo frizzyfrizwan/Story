@@ -30,6 +30,10 @@ The production key pair was generated on 2026-10-12. The **public** half is embe
 in the fulfilment worker's secrets (`Tools/fulfilment/README.md`). Never commit it. If it is ever lost or leaked, run
 `swift Tools/make-license.swift keygen`, replace the public key, ship an update, and re-issue keys to existing customers.
 
+A second key pair was added on 2026-12-25 for licences the owner issues by hand (`LicenseVerifier.ownerPublicKeyHex`). The app accepts a
+licence signed by either key (`productionPublicKeyHexes`), so store orders signed by the worker keep working. Builds up to 1.0.0 only know
+the first key; a hand-issued licence needs 1.0.1 or later.
+
 ## 3. Cut a release
 
 ```
