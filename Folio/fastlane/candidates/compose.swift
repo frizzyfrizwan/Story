@@ -46,12 +46,12 @@ let shots: [Shot] = [
     ]),
     Shot(name: "3-check", title: say("Check before\nyou share", "发送前先检查"),
          note: say("Folio Pro blacks these out for you.\nDrawing your own boxes is free.", "Folio Pro 可自动遮盖这些号码，自己画框遮盖免费。"), panels: [
-        Panel(file: "store-3-check", crop: isPad ? area(0.15, 0.29, 0.7, 0.26) : area(0, 0.17, 1, isChinese ? 0.285 : 0.345), tag: say("What Folio found", "Folio 找到的内容")),
-        Panel(file: "store-3-copy", crop: isPad ? area(0.15, 0.3, 0.7, 0.26) : area(0.07, 0.375, 0.85, 0.265), tag: say("The copy you send", "你发送的副本")),
+        Panel(file: "store-3-check", crop: isPad ? area(0.222, 0.327, 0.556, 0.215) : area(0, 0.17, 1, isChinese ? 0.285 : 0.345), tag: say("What Folio found", "Folio 找到的内容")),
+        Panel(file: "store-3-copy", crop: isPad ? area(0.24, 0.372, 0.52, 0.25) : area(0.07, 0.375, 0.85, 0.265), tag: say("The copy you send", "你发送的副本")),
     ]),
     Shot(name: "4-paper", title: say("Start with\na paper form", "纸质表格也能填"), note: nil, panels: [
-        Panel(file: "store-4-paper", crop: isPad ? area(0, 0.13, 1, 0.6) : area(0.03, 0.215, 0.94, isChinese ? 0.36 : 0.378), tag: say("Your scan", "扫描的纸质表格")),
-        Panel(file: "store-4-suggestions", crop: isPad ? area(0.15, 0.28, 0.7, 0.36) : area(0.1, 0.318, 0.77, isChinese ? 0.24 : 0.25), tag: say("Folio’s suggestions", "Folio 的填写建议")),
+        Panel(file: "store-4-paper", crop: isPad ? area(0.03, 0.17, 0.94, 0.51) : area(0.03, 0.215, 0.94, isChinese ? 0.36 : 0.378), tag: say("Your scan", "扫描的纸质表格")),
+        Panel(file: "store-4-suggestions", crop: isPad ? area(0.236, 0.45, 0.528, 0.152) : area(0.1, 0.318, 0.77, isChinese ? 0.24 : 0.25), tag: say("Folio’s suggestions", "Folio 的填写建议")),
     ]),
     Shot(name: "5-copy", title: say("Save a\nfinished copy", "保存完成的副本"),
          note: say("Your original isn’t changed.", "原文件不会改变。"), panels: [

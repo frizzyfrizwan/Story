@@ -193,6 +193,11 @@ final class StoreImageTests: XCTestCase {
         snapshot("3-check", app)
         app.buttons["makeCopy"].tap()
         XCTAssertTrue(app.buttons["shareCopy"].waitForExistence(timeout: 90))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // The numbers are below the part an iPad sheet shows.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.475)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
         snapshot("3-copy", app, wait: 3)
     }
 
