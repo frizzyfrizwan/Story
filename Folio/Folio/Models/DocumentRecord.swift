@@ -22,7 +22,14 @@ struct DocumentRecord: Identifiable, Codable, Hashable {
     var isSample: Bool?
     /// Blanks left on a form that was started, for the home screen.
     var pendingBlanks: Int?
+    /// Pages holding answers that were added with the free first form.
+    var freeFillPages: [Int]?
+    /// The form this one was duplicated from, while both hold free answers.
+    var freeFormSource: UUID?
 
+    var holdsFreeAnswers: Bool { !(freeFillPages ?? []).isEmpty }
+    /// A duplicate is the same free form as the one it was made from.
+    var freeFormID: UUID { freeFormSource ?? id }
     var isSampleDocument: Bool { isSample == true }
 
     init(

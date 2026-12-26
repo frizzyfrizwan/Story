@@ -10,7 +10,9 @@ struct FillFormSheet: View {
     @Environment(MeProfileStore.self) private var me
     @Environment(SignatureStore.self) private var signatures
     @Environment(StoreService.self) private var store
+    @Environment(FirstFormOffer.self) private var offer
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var items: [EditorViewModel.FillItem] = []
     @State private var unreadPages: [Int] = []
@@ -19,6 +21,8 @@ struct FillFormSheet: View {
     @State private var showSignaturePad = false
     @State private var showPaywall = false
     @State private var confirmMarks = false
+    @State private var confirmMove = false
+    @State private var movesOfferHere = false
     @State private var onPage = false
     @State private var showAnswers = true
     @State private var editing: UUID?
@@ -54,8 +58,24 @@ struct FillFormSheet: View {
 
     private var chosenMarks: [EditorViewModel.FillItem] { chosen.filter(\.spot.field.isMark) }
 
-    /// The practice form is free from start to finish.
-    private var mayFill: Bool { store.isPro || model.record.isSampleDocument || FeatureOptions.mayFillFreely(model.record) }
+    private enum Cost: Equatable {
+        /// Pro, or the practice form, which is free from start to finish.
+        case included
+        /// The free first form.
+        case firstForm
+        /// The free form was started on another document.
+        case firstFormElsewhere(DocumentRecord)
+        case pro
+    }
+
+    private var cost: Cost {
+        if store.isPro || model.record.isSampleDocument { return .included }
+        switch offer.access(to: model.record) {
+        case .open, .mine: return .firstForm
+        case .startedElsewhere(let other): return .firstFormElsewhere(other)
+        case .usedUp: return .pro
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -65,17 +85,11 @@ struct FillFormSheet: View {
                         ProgressView()
                         Text("Reading the form…")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(FolioTheme.quietInk)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if shown.isEmpty {
-                    ContentUnavailableView {
-                        Label("No blanks found", systemImage: "text.badge.xmark")
-                    } description: {
-                        Text(unreadPages.isEmpty
-                             ? "Folio looks for labels like Name, Date and Signature. To type anywhere, use Text in the dock."
-                             : "Some pages couldn't be read. To type anywhere, use Text in the dock.")
-                    }
+                    nothingToFill
                 } else if onPage {
                     FillPagePreview(model: model, items: $items, indices: shown, showAnswers: showAnswers, markImage: markImage, editing: $editing)
                 } else {
@@ -118,18 +132,23 @@ struct FillFormSheet: View {
                     _ = try? signatures.add(image: image, label: label)
                 }
             }
-            .sheet(isPresented: $showPaywall) {
-                PaywallView(feature: .fillForMe)
+            .sheet(isPresented: $showPaywall, onDismiss: {
+                // Back to the answers they had checked, and on with the tap
+                // that led here. Signing is asked about first.
+                guard store.isPro else { return }
+                #if DEBUG
+                TaskLog.note(.carriedOn)
+                #endif
+                add()
+            }) {
+                PaywallView(feature: .fillForMe, waiting: chosen.count == 1
+                    ? String(localized: "1 answer is ready for this form")
+                    : String(localized: "\(chosen.count) answers are ready for this form"))
             }
             .sheet(item: Binding(get: { editing.map(EditTarget.init) }, set: { editing = $0?.id })) { target in
                 if let index = items.firstIndex(where: { $0.id == target.id }) {
                     FillItemEditor(item: $items[index], markImage: markImage(for: items[index].spot.field))
                 }
-            }
-            .confirmationDialog(marksQuestion, isPresented: $confirmMarks, titleVisibility: .visible) {
-                Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
-            } message: {
-                Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
             }
             .task { await load() }
             .onDisappear {
@@ -151,18 +170,19 @@ struct FillFormSheet: View {
                 Toggle("Show the answers", isOn: $showAnswers)
                     .font(.subheadline)
             }
+            if let offerLine {
+                Text(offerLine)
+                    .font(.footnote.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("fillOffer")
+            }
             Button {
-                if !mayFill {
-                    showPaywall = true
-                } else if chosenMarks.count > 1 {
-                    confirmMarks = true
-                } else {
-                    fill()
-                }
+                add()
             } label: {
                 HStack(spacing: 8) {
                     Text(chosen.count == 1 ? "Add 1 answer" : "Add \(chosen.count) answers").fontWeight(.semibold)
-                    if !mayFill { ProBadge() }
+                    if cost == .pro { ProBadge() }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
@@ -170,13 +190,76 @@ struct FillFormSheet: View {
             .buttonStyle(.borderedProminent)
             .disabled(chosen.isEmpty)
             .accessibilityIdentifier("fillApply")
+            // Asked at the button that was tapped. Attached to the whole screen,
+            // iOS 26 shows the question at the far end of it.
+            .confirmationDialog(marksQuestion, isPresented: $confirmMarks, titleVisibility: .visible) {
+                Button(chosenMarks.count == 1 ? "Sign" : "Sign in \(chosenMarks.count) places") { fill() }
+            } message: {
+                Text(chosenMarks.map { String(localized: "\($0.spot.label), page \($0.spot.pageIndex + 1)") }.joined(separator: "\n"))
+            }
+            .confirmationDialog("Use your free form here?", isPresented: $confirmMove, titleVisibility: .visible) {
+                Button("Use it here") {
+                    movesOfferHere = true
+                    Task {
+                        // One question at a time: let this one close first.
+                        try? await Task.sleep(for: .milliseconds(400))
+                        add()
+                    }
+                }
+                Button("See Folio Pro") {
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        showPaywall = true
+                    }
+                }
+            } message: {
+                if case .firstFormElsewhere(let other) = cost {
+                    Text("You started it on “\(other.name)”. The answers there stay, and you can still change and share it.")
+                }
+            }
             Text(statusLine)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .multilineTextAlignment(.center)
         }
         .padding(16)
+        .barSized()
         .background(.bar)
+    }
+
+    /// Said before anything is filled in, next to the button.
+    private var offerLine: String? {
+        switch cost {
+        case .included: return nil
+        case .pro:
+            let started = offer.started
+            guard offer.isHeldTwice else { return nil }
+            return String(localized: "Your free form was started on “\(started[0].name)” and “\(started[1].name)”. Restore the original of one, or delete it, to use it here.")
+        case .firstForm:
+            return offer.access(to: model.record) == .open
+                ? String(localized: "Your first form is free. No trial or payment details.")
+                : String(localized: "This is your free form. Change and share it as often as you like.")
+        case .firstFormElsewhere(let other):
+            return String(localized: "Your free form was started on “\(other.name)”.")
+        }
+    }
+
+    private var nothingToFill: some View {
+        ContentUnavailableView {
+            Label(model.record.hasOriginalBackup ? String(localized: "No more blanks found") : String(localized: "No blanks found"), systemImage: "text.badge.xmark")
+        } description: {
+            Text(unreadPages.isEmpty
+                 ? "Folio looks for labels like Name, Date and Signature. You can always fill the page in by hand."
+                 : "Some pages couldn't be read. You can always fill them in by hand.")
+        } actions: {
+            Button("Type on the page") {
+                dismiss()
+                model.mode = .text
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("fillByHand")
+            Button("Place a signature") { model.activeSheet = .signaturePicker }
+        }
     }
 
     private var statusLine: String {
@@ -196,21 +279,33 @@ struct FillFormSheet: View {
 
     // MARK: List
 
+    private var partyPicker: some View {
+        Picker("Filling in as", selection: Binding(
+            get: { model.formParty },
+            set: { party in
+                model.formParty = party
+                regroup()
+            }
+        )) {
+            Text(roles.needsChoice ? String(localized: "Choose…") : String(localized: "Worked out by Folio")).tag(FormParty?.none)
+            ForEach(roles.choices) { party in
+                Text(party.title).tag(Optional(party))
+            }
+        }
+    }
+
     private var list: some View {
         List {
             if roles.needsChoice || roles.choices.count > 1 {
                 Section {
-                    Picker("Filling in as", selection: Binding(
-                        get: { model.formParty },
-                        set: { party in
-                            model.formParty = party
-                            regroup()
+                    if typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Filling in as").accessibilityHidden(true)
+                            partyPicker.labelsHidden()
                         }
-                    )) {
-                        Text(roles.needsChoice ? String(localized: "Choose…") : String(localized: "Worked out by Folio")).tag(FormParty?.none)
-                        ForEach(roles.choices) { party in
-                            Text(party.title).tag(Optional(party))
-                        }
+                        .barSized()
+                    } else {
+                        partyPicker
                     }
                 } footer: {
                     Text(roles.needsChoice
@@ -231,7 +326,7 @@ struct FillFormSheet: View {
                         Label("Add your details once", systemImage: "person.crop.circle.badge.plus")
                     }
                 } footer: {
-                    Text("Your name, email, phone and address stay on this phone. Folio types them into forms for you.")
+                    Text("Your name, email, phone and address stay on this device. Folio types them into forms for you.")
                 }
             }
             if !unreadPages.isEmpty {
@@ -250,7 +345,12 @@ struct FillFormSheet: View {
             Section {
                 EmptyView()
             } footer: {
-                Text("Check each answer. Everything Folio adds can be undone, and your original file is kept.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Check each answer. Everything Folio adds can be undone, and your original file is kept.")
+                    if cost == .firstForm, offer.isUnused {
+                        Text("Your free form is used once you save or share a finished copy. After that you can still change it and send it again.")
+                    }
+                }
             }
         }
     }
@@ -290,7 +390,7 @@ struct FillFormSheet: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 if field.isMark {
                     if let image = markImage(for: field) {
                         Image(uiImage: image)
@@ -306,11 +406,14 @@ struct FillFormSheet: View {
                         .font(.subheadline.weight(.medium))
                     }
                 } else {
-                    TextField(field.title, text: item.value)
+                    // At the largest text sizes an answer takes the lines it
+                    // needs, so all of it can be checked.
+                    TextField(field.title, text: item.value, axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
                         .font(.body)
                         .textInputAutocapitalization(field == .email ? .never : .words)
                         .keyboardType(field == .email ? .emailAddress : (field == .phone ? .phonePad : .default))
                         .onChange(of: item.wrappedValue.value) { old, newValue in
+                            if newValue.contains("\n") { item.wrappedValue.value = newValue.replacingOccurrences(of: "\n", with: "") }
                             if old.trimmed.isEmpty, !newValue.trimmed.isEmpty { item.wrappedValue.isOn = true }
                         }
                 }
@@ -342,6 +445,10 @@ struct FillFormSheet: View {
         unreadPages = scan.unreadPages
         items = EditorViewModel.fillItems(for: scan.spots, profile: profile, me: model.formParty)
         isLoading = false
+        #if DEBUG
+        TaskLog.note(scan.spots.isEmpty ? .failed(.noBlanks) : .blanksFound(scan.spots.count))
+        if !scan.unreadPages.isEmpty { TaskLog.note(.failed(.unreadPages)) }
+        #endif
     }
 
     /// Who's who changed: work out every line's owner again, keeping typing.
@@ -350,6 +457,9 @@ struct FillFormSheet: View {
         items = zip(items, fresh).map { old, new in
             var item = new
             if !old.value.trimmed.isEmpty, old.value != new.value { item.value = old.value }
+            // What they switched on or off themselves stays, on the lines
+            // that are still for the same person.
+            if old.owner == new.owner { item.isOn = old.isOn }
             return item
         }
     }
@@ -363,15 +473,35 @@ struct FillFormSheet: View {
         }
     }
 
+    /// What the button does. The offer is looked up again here, because
+    /// another window can have started a form in the meantime.
+    private func add() {
+        switch cost {
+        case .pro:
+            showPaywall = true
+            return
+        case .firstFormElsewhere where !movesOfferHere:
+            confirmMove = true
+            return
+        case .included, .firstForm, .firstFormElsewhere:
+            break
+        }
+        // Nobody signs by accident, not even in one place.
+        if chosenMarks.isEmpty { fill() } else { confirmMarks = true }
+    }
+
     private func fill() {
         let count = model.applyFill(
             chosen,
             signature: markImage(for: .signature),
-            initials: markImage(for: .initials)
+            initials: markImage(for: .initials),
+            asFreeForm: cost != .included
         )
         guard count > 0 else { return }
         applied = true
-        FeatureOptions.noteFilled(model.record, isPro: store.isPro)
+        #if DEBUG
+        TaskLog.note(.answersAdded(count))
+        #endif
         let summary = model.fillSummary
         dismiss()
         var message = count == 1 ? String(localized: "1 answer added") : String(localized: "\(count) answers added")
@@ -413,7 +543,7 @@ struct FillPagePreview: View {
     private func pageView(_ page: Int) -> some View {
         let size = model.document.page(at: page)?.displaySize ?? PDFService.letterSize
         return VStack(alignment: .leading, spacing: 6) {
-            Text("Page \(page + 1)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text("Page \(page + 1)").font(.footnote.weight(.semibold)).foregroundStyle(FolioTheme.quietInk)
             GeometryReader { proxy in
                 let scale = proxy.size.width / max(size.width, 1)
                 ZStack(alignment: .topLeading) {
@@ -423,7 +553,7 @@ struct FillPagePreview: View {
                         Color.white.overlay(ProgressView())
                     }
                     ForEach(indices.filter { items[$0].spot.pageIndex == page }, id: \.self) { index in
-                        overlay(index, scale: scale, pageHeight: size.height)
+                        overlay(index, scale: scale, pageSize: size)
                     }
                 }
             }
@@ -435,32 +565,41 @@ struct FillPagePreview: View {
     }
 
     @ViewBuilder
-    private func overlay(_ index: Int, scale: CGFloat, pageHeight: CGFloat) -> some View {
+    private func overlay(_ index: Int, scale: CGFloat, pageSize: CGSize) -> some View {
         let item = items[index]
         let rect = item.spot.rect
-        let frame = CGRect(x: rect.minX * scale, y: (pageHeight - rect.maxY) * scale, width: max(rect.width * scale, 24), height: max(rect.height * scale, 14))
+        // Small blanks get a taller box, growing up from the line.
+        let extra = max(0, 14 - rect.height * scale)
+        let frame = CGRect(x: rect.minX * scale, y: (pageSize.height - rect.maxY) * scale - extra, width: max(rect.width * scale, 6), height: rect.height * scale + extra)
         let color: Color = item.isOn ? .accentColor : (item.owner == .mine ? .orange : .gray)
         Button {
             editing = item.id
         } label: {
-            ZStack(alignment: .bottomLeading) {
-                RoundedRectangle(cornerRadius: 3)
-                    .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
-                    .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
-                if showAnswers, item.isOn {
-                    if item.spot.field.isMark, let image = markImage(item.spot.field) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(height: frame.height * 1.4)
-                    } else {
-                        Text(item.value)
-                            .font(.system(size: max(5, min(rect.height * 0.82, 13) * scale)))
-                            .foregroundStyle(Color(uiColor: FormFiller.inkColor))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                            .padding(.leading, 2)
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(color, style: StrokeStyle(lineWidth: 1.2, dash: item.isOn ? [] : [3, 2]))
+                .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 3))
+                .frame(width: frame.width, height: frame.height)
+                .overlay(alignment: .topLeading) {
+                    if showAnswers, item.isOn {
+                        if item.spot.field.isMark, let image = markImage(item.spot.field) {
+                            // Exactly where adding puts it, not an impression of it.
+                            let mark = FormFiller.markRect(for: image, in: rect, isInitials: item.spot.field == .initials, pageBounds: CGRect(origin: .zero, size: pageSize))
+                            Image(uiImage: image).resizable()
+                                .frame(width: mark.width * scale, height: mark.height * scale)
+                                .offset(x: (mark.minX - rect.minX) * scale, y: (rect.maxY - mark.maxY) * scale + extra)
+                        } else {
+                            let font = FormFiller.font(for: item.value, in: rect)
+                            Text(item.value)
+                                .font(Font(font.withSize(font.pointSize * scale)))
+                                .foregroundStyle(Color(uiColor: FormFiller.inkColor))
+                                .lineLimit(1)
+                                .fixedSize()
+                                .offset(x: FormFiller.inset(in: rect) * scale, y: (rect.maxY - FormFiller.baseline(in: rect) - font.ascender) * scale + extra)
+                        }
                     }
                 }
-            }
-            .frame(width: frame.width, height: frame.height)
+                // Easier to tap than it is wide, without drawing over the next blank.
+                .contentShape(Rectangle().inset(by: -5))
         }
         .buttonStyle(.plain)
         .offset(x: frame.minX, y: frame.minY)
@@ -529,7 +668,7 @@ extension MeProfileStore {
     func signatureImage(from store: SignatureStore) -> UIImage? {
         let list = store.signatures
         let chosen = list.first { $0.id == defaultSignatureID }
-            ?? list.first { !$0.label.lowercased().contains("initial") }
+            ?? list.first { !$0.isForInitials }
             ?? list.first
         return chosen.flatMap(store.image(for:))
     }
@@ -538,7 +677,7 @@ extension MeProfileStore {
     func initialsImage(from store: SignatureStore) -> UIImage? {
         let list = store.signatures
         if let chosen = list.first(where: { $0.id == defaultInitialsID })
-            ?? list.first(where: { $0.label.lowercased().contains("initial") }) {
+            ?? list.first(where: \.isForInitials) {
             return store.image(for: chosen)
         }
         let initials = profile.initials

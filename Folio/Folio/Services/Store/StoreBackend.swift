@@ -16,18 +16,18 @@ struct TrialPeriod: Equatable, Sendable {
     let unit: Unit
 
     /// StoreKit versions describe the same offer as "1 week" or "7 days", so
-    /// whole weeks are kept as weeks and every device words it the same way.
+    /// weeks are counted in days and every device words it the same way.
     init(count: Int, unit: Unit) {
-        if unit == .day, count > 0, count % 7 == 0 {
-            self.count = count / 7
-            self.unit = .week
+        if unit == .week {
+            self.count = count * 7
+            self.unit = .day
         } else {
             self.count = count
             self.unit = unit
         }
     }
 
-    /// "1 week", "3 days".
+    /// "7 days", "1 month".
     var text: String {
         switch unit {
         case .day: return count == 1 ? String(localized: "1 day") : String(localized: "\(count) days")
@@ -105,6 +105,8 @@ protocol StoreBackend: AnyObject {
     /// The plans on sale. An empty list is a real answer and not an error.
     func loadPlans() async throws -> [ProPlan]
     func entitlement() async -> ProEntitlement
+    /// Whether the yearly plan is on and set to charge again.
+    func yearlyWillRenew() async -> Bool
     func purchase(_ id: StoreService.ProductID) async -> PurchaseOutcome
     /// Asks the App Store to send this account's purchases again.
     func syncPurchases() async throws

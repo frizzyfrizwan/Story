@@ -6,9 +6,12 @@ import UniformTypeIdentifiers
 /// The home screen: the four jobs people come with, forms left half done,
 /// then every document, newest first.
 struct LibraryView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(LibraryStore.self) private var library
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(StoreService.self) private var store
+    @Environment(FirstFormOffer.self) private var offer
 
     @State private var query = ""
     @State private var showImporter = false
@@ -32,6 +35,7 @@ struct LibraryView: View {
     struct LockedFile: Identifiable {
         let id = UUID()
         let url: URL
+        var intent: ImportIntent = .open
     }
 
     struct ScanDraft: Identifiable {
@@ -41,8 +45,13 @@ struct LibraryView: View {
         let isScan: Bool
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
-    private let actionColumns = [GridItem(.adaptive(minimum: 158), spacing: 12)]
+    // One column for the largest text, where two would split words.
+    private var columns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
+    }
+    private var actionColumns: [GridItem] {
+        typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 158), spacing: 12)]
+    }
 
     private var unfinished: [DocumentRecord] {
         library.documents
@@ -88,9 +97,11 @@ struct LibraryView: View {
                         }
                     }
                 } else if query.isEmpty {
-                    Label("Everything you add stays on this iPhone. No account, no uploads.", systemImage: "lock")
+                    Label("Everything you add stays on this device. No account, no uploads.", systemImage: "lock")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
+                        // On a small phone the add button sits beside it.
+                        .padding(.trailing, 72)
                 }
             }
             .padding(.horizontal, 16)
@@ -170,11 +181,20 @@ struct LibraryView: View {
             Button("Unlock") {
                 let entered = password
                 password = ""
-                Task { await importLocked(file.url, password: entered) }
+                Task { await importLocked(file, password: entered) }
             }
             Button("Cancel", role: .cancel) { password = "" }
         } message: { file in
             Text("“\(file.url.lastPathComponent)” is protected. Enter its password to import it. Folio stores the unlocked copy.")
+        }
+        .onChange(of: router.lockedURL, initial: true) { _, url in
+            guard let url else { return }
+            router.lockedURL = nil
+            Task {
+                // Let whatever was open finish closing.
+                try? await Task.sleep(for: .milliseconds(500))
+                lockedFile = LockedFile(url: url)
+            }
         }
         .alert("Rename document", isPresented: Binding(
             get: { renaming != nil },
@@ -231,7 +251,7 @@ struct LibraryView: View {
 
     private var actions: some View {
         LazyVGrid(columns: actionColumns, spacing: 12) {
-            tile(String(localized: "Fill & sign"), detail: String(localized: "Folio fills in your details"), symbol: "signature", id: "homeFill") {
+            tile(String(localized: "Fill & sign"), detail: offer.isUnused && !store.isPro ? String(localized: "Your first form is free") : String(localized: "Folio fills in your details"), symbol: "signature", id: "homeFill") {
                 pick(.fill)
             }
             if DocumentScannerView.isSupported {
@@ -256,7 +276,7 @@ struct LibraryView: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.title2)
+                    .font(.system(size: 22))
                     .foregroundStyle(Color.accentColor)
                     .frame(width: 40, height: 40)
                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -266,11 +286,12 @@ struct LibraryView: View {
                         .foregroundStyle(.primary)
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // As tall as its neighbor, whichever text is longer.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(14)
             .background(FolioTheme.paper, in: RoundedRectangle(cornerRadius: FolioTheme.cardRadius, style: .continuous))
         }
@@ -294,7 +315,7 @@ struct LibraryView: View {
                         .font(.body.weight(.semibold))
                     Text("Watch Folio fill, sign and check a form with made-up details. Everything is free on it.")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
@@ -332,7 +353,7 @@ struct LibraryView: View {
                             let left = record.pendingBlanks ?? 0
                             Text(left == 1 ? String(localized: "1 blank left") : String(localized: "\(left) blanks left"))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                         Spacer()
                         Text("Continue")
@@ -393,7 +414,7 @@ struct LibraryView: View {
             do {
                 imported.append(try await library.importFile(at: url))
             } catch LibraryStore.LibraryError.encrypted {
-                lockedFile = LockedFile(url: url)
+                lockedFile = LockedFile(url: url, intent: intent)
             } catch {
                 failures.append(error.localizedDescription)
             }
@@ -402,25 +423,30 @@ struct LibraryView: View {
             toast = .error(failure)
         }
         if imported.count == 1, failures.isEmpty, let record = imported.first {
-            switch intent {
-            case .open: open(record)
-            case .fill: router.openEditor(record.id, intent: .fill)
-            case .share: shareSource = library.shareSource(for: record)
-            }
+            carryOn(with: record, intent: intent)
         } else if imported.count > 1 {
             toast = .success(String(localized: "\(imported.count) documents imported"))
         }
     }
 
-    private func importLocked(_ url: URL, password: String) async {
+    /// On to what the person picked the file for.
+    private func carryOn(with record: DocumentRecord, intent: ImportIntent) {
+        switch intent {
+        case .open: open(record)
+        case .fill: router.openEditor(record.id, intent: .fill)
+        case .share: shareSource = library.shareSource(for: record)
+        }
+    }
+
+    private func importLocked(_ file: LockedFile, password: String) async {
         isImporting = true
         defer { isImporting = false }
         do {
-            let record = try await library.importFile(at: url, password: password)
-            open(record)
+            let record = try await library.importFile(at: file.url, password: password)
+            carryOn(with: record, intent: file.intent)
         } catch LibraryStore.LibraryError.wrongPassword {
             toast = .error(String(localized: "That password didn't work. Try again."))
-            lockedFile = LockedFile(url: url)
+            lockedFile = LockedFile(url: file.url, intent: file.intent)
         } catch {
             toast = .error(error.localizedDescription)
         }
@@ -438,7 +464,7 @@ struct LibraryView: View {
             toast = .error(String(localized: "Those photos couldn't be loaded."))
             return
         }
-        scanDraft = ScanDraft(images: images, suggestedName: ScanPipeline.suggestedName(prefix: "Photos"), isScan: false)
+        scanDraft = ScanDraft(images: images, suggestedName: ScanPipeline.suggestedName(prefix: String(localized: "Photos")), isScan: false)
     }
 
     private func createSample() async {

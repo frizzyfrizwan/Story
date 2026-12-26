@@ -13,6 +13,7 @@ struct EditorView: View {
     @Environment(StoreService.self) private var store
     @Environment(Router.self) private var router
     @Environment(AppSettings.self) private var settings
+    @Environment(FirstFormOffer.self) private var offer
 
     @State private var renameText = ""
     @State private var showScanner = false
@@ -38,16 +39,16 @@ struct EditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.isFinding {
                 FindBar(model: model)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(.panel(from: .top))
             } else if showsBrief, let brief = model.brief {
                 BriefCard(
                     brief: brief,
                     onFill: openFill,
                     onGoToPage: { model.goTo(page: $0) },
                     onAddToCalendar: { calendarItem = $0 },
-                    onDismiss: { withAnimation(.snappy) { model.isBriefDismissed = true } }
+                    onDismiss: { withAnimation(.unlessReduced(.snappy)) { model.isBriefDismissed = true } }
                 )
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(.panel(from: .top))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -74,8 +75,12 @@ struct EditorView: View {
         .sheet(item: $model.shareSource) { source in
             ShareReviewSheet(source: source)
         }
-        .sheet(item: $model.exportItem, onDismiss: { ShareFolder.removeAll() }) { item in
-            DocumentExporter(url: item.url) { _ in model.exportItem = nil }
+        .sheet(item: $model.exportItem) { item in
+            DocumentExporter(url: item.url) { saved in
+                if saved { offer.noteFinished(model.record.id, hasFreeAnswers: model.record.holdsFreeAnswers, isPro: store.isPro) }
+                model.exportItem = nil
+            }
+            .onDisappear { ShareFolder.remove(item.url) }
         }
         .confirmationDialog("Export the editable file?", isPresented: $confirmEditableExport, titleVisibility: .visible) {
             Button("Export editable file") {
@@ -216,7 +221,7 @@ struct EditorView: View {
                         .lineLimit(1)
                     Text("Page \(model.currentPageIndex + 1) of \(model.pageCount)")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .contentTransition(.numericText())
                 }
                 .foregroundStyle(.primary)
@@ -232,6 +237,7 @@ struct EditorView: View {
                 Image(systemName: "magnifyingglass")
             }
             .accessibilityLabel("Find in document")
+            .keyboardShortcut("f")
 
             Button {
                 model.undo()
@@ -240,6 +246,7 @@ struct EditorView: View {
             }
             .disabled(!model.canUndo)
             .accessibilityLabel("Undo")
+            .keyboardShortcut("z")
 
             Button {
                 model.redo()
@@ -248,6 +255,7 @@ struct EditorView: View {
             }
             .disabled(!model.canRedo)
             .accessibilityLabel("Redo")
+            .keyboardShortcut("z", modifiers: [.command, .shift])
 
             moreMenu
         }
@@ -260,7 +268,7 @@ struct EditorView: View {
                     renameText = model.record.name
                     model.isRenaming = true
                 }
-                Button(proTitle("Fill it for me"), systemImage: "text.badge.checkmark") {
+                Button(fillNeedsPro ? proTitle("Fill it for me") : String(localized: "Fill it for me"), systemImage: "text.badge.checkmark") {
                     openFill()
                 }
                 Button(proTitle("Ask Folio"), systemImage: "sparkles") {
@@ -307,6 +315,8 @@ struct EditorView: View {
         .accessibilityLabel("More")
     }
 
+    private var fillNeedsPro: Bool { offer.access(to: model.record) == .usedUp }
+
     private func proTitle(_ title: LocalizedStringResource) -> String {
         let text = String(localized: title)
         return store.isPro || model.record.isSampleDocument ? text : String(localized: "\(text) · Pro")
@@ -316,12 +326,12 @@ struct EditorView: View {
         VStack(spacing: 10) {
             if model.mode == .markup {
                 MarkupToolbar(model: model)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.panel(from: .bottom))
             }
             if let hint = modeHint {
                 Text(hint)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(.thinMaterial, in: Capsule())

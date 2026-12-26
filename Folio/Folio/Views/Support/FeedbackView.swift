@@ -55,7 +55,7 @@ struct FeedbackView: View {
                 if includeVersions {
                     Text(details)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
             } footer: {
                 Text(SupportConfig.email == nil

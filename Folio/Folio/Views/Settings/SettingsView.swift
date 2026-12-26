@@ -31,7 +31,7 @@ struct SettingsView: View {
                                  ? "Fill it for me, Ask Folio, OCR and Smart Redact are unlocked."
                                  : "Fill it for me, Ask Folio, Smart Redact and more.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                     .padding(.vertical, 4)
@@ -59,6 +59,17 @@ struct SettingsView: View {
                     .disabled(store.isRestoring)
                     if store.isPro, case .yearly = store.entitlement {
                         Link("Manage subscription", destination: SupportConfig.manageSubscriptions)
+                        Button("Pay once instead") { showPaywall = true }
+                            .accessibilityIdentifier("settingsLifetime")
+                    }
+                    if store.entitlement == .lifetime, store.yearlyWillRenew {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Your yearly plan is still on and will charge again. You own Lifetime, so you can cancel it.", systemImage: "exclamationmark.triangle")
+                                .font(.footnote)
+                            Link("Manage subscription", destination: SupportConfig.manageSubscriptions)
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("settingsOverlap")
                     }
                 }
 
@@ -69,7 +80,7 @@ struct SettingsView: View {
                         Label("My details", systemImage: "person.crop.circle")
                     }
                 } footer: {
-                    Text("What Fill it for me types into forms. Stays on this phone.")
+                    Text("What Fill it for me types into forms. Stays on this device.")
                 }
 
                 Section {
@@ -80,7 +91,7 @@ struct SettingsView: View {
                                  ? "One finger draws, two fingers scroll."
                                  : "Only Apple Pencil draws. Fingers scroll.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                 } header: {
@@ -99,7 +110,7 @@ struct SettingsView: View {
                                 Text("Recognize text by default")
                                 Text("Pre-selects OCR when reviewing a scan.")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(FolioTheme.quietInk)
                             }
                             if !store.isPro { ProBadge() }
                         }
@@ -117,7 +128,7 @@ struct SettingsView: View {
                             Text("Everything stays on this device")
                             Text("Folio has no servers. Documents, signatures and text recognition never leave your iPhone or iPad.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     } icon: {
                         Image(systemName: "lock.shield")

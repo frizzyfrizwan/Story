@@ -54,7 +54,7 @@ struct DocumentCard: View {
                     .foregroundStyle(.primary)
                 Text(record.summaryLine)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .lineLimit(1)
             }
         }

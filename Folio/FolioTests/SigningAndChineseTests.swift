@@ -164,12 +164,23 @@ final class ChineseFormTests: XCTestCase {
         XCTAssertEqual(second.count, 2, "\(spots.filter { $0.pageIndex == 1 }.map(\.label))")
         XCTAssertEqual(second.map { roles.owner(of: $0) }.sorted { "\($0)" < "\($1)" }, [.mine, .someoneElse])
 
+        // The landlord's 年、月、日 are the landlord's to fill in.
+        let dates = spots.filter { $0.pageIndex == 1 && $0.field == .date }
+        XCTAssertEqual(dates.map { roles.owner(of: $0) }, [.mine, .mine, .mine, .someoneElse, .someoneElse, .someoneElse], "\(dates.map(\.label))")
+
         let items = EditorViewModel.fillItems(for: spots, profile: SampleForm.profile(.chinese), today: Date(timeIntervalSince1970: 1_798_804_800))
         let values = Dictionary(items.filter(\.isOn).map { ("\($0.spot.field)\($0.spot.datePart.map { "\($0)" } ?? "")-\($0.spot.pageIndex)", $0.value) }, uniquingKeysWith: { a, _ in a })
         XCTAssertEqual(values["fullName-0"], "张三")
         XCTAssertEqual(values["address-0"], "北京市朝阳区示例路 1 号")
         XCTAssertEqual(values["dateyear-0"], "2027")
         XCTAssertEqual(values["datemonth-0"], "1")
+        // Nothing runs into 年, 月 or 日.
+        for item in items where item.spot.datePart != nil {
+            let font = FormFiller.font(for: "2026", in: item.spot.rect)
+            let width = ("2026" as NSString).size(withAttributes: [.font: font]).width
+            if item.spot.datePart == .year { XCTAssertLessThanOrEqual(width, item.spot.rect.width + 0.5, item.spot.label) }
+            XCTAssertGreaterThanOrEqual(font.pointSize, 7)
+        }
     }
 
     func testChineseTextKeepsItsCharactersAfterSaving() async throws {
@@ -230,9 +241,4 @@ final class CompatibilityTests: XCTestCase {
         XCTAssertTrue(ReviewPrompt.shouldAsk(finishedExports: 9, askedVersion: "1.0.1", askedAt: now, version: "1.1", now: now.addingTimeInterval(130 * 86_400)))
     }
 
-    func testFirstRealFormIsNotFreeUnlessTheOwnerTurnsItOn() {
-        XCTAssertFalse(FeatureOptions.firstRealFormFree)
-        let record = DocumentRecord(name: "Mine", pageCount: 1, fileSize: 10)
-        XCTAssertFalse(FeatureOptions.mayFillFreely(record))
-    }
 }

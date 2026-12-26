@@ -14,7 +14,7 @@ struct FindBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
             TextField("Find in document", text: $model.findQuery)
                 .textFieldStyle(.plain)
                 .focused($isFocused)
@@ -25,7 +25,7 @@ struct FindBar: View {
             if !countText.isEmpty {
                 Text(countText)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .contentTransition(.numericText())
             }
             Button {

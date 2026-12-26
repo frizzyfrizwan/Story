@@ -22,6 +22,8 @@ final class ScriptedStoreBackend: StoreBackend {
         case expired, refunded
         /// Restore finds a lifetime purchase.
         case restorable
+        /// Paid, but the list of what's owned catches up two looks later.
+        case lateReceipt
     }
 
     static var requested: Scenario? {
@@ -36,12 +38,17 @@ final class ScriptedStoreBackend: StoreBackend {
     private(set) var loadCount = 0
     private(set) var purchaseRequests: [StoreService.ProductID] = []
     private var owned: ProEntitlement
+    private var renews = false
+    private var usedTrial = false
+    private var looksUntilOwned = 0
     private var onChange: (@MainActor () async -> Void)?
 
     init(_ scenario: Scenario) {
         self.scenario = scenario
         switch scenario {
-        case .pro: owned = .yearly(renewsOrEnds: Date.now.addingTimeInterval(86_400 * 200))
+        case .pro:
+            owned = .yearly(renewsOrEnds: Date.now.addingTimeInterval(86_400 * 200))
+            renews = true
         case .expired: owned = .expired
         case .refunded: owned = .refunded
         default: owned = .none
@@ -54,6 +61,7 @@ final class ScriptedStoreBackend: StoreBackend {
 
     func loadPlans() async throws -> [ProPlan] {
         loadCount += 1
+        if usedTrial { return [Self.yearlyNoTrial, Self.lifetime] }
         switch scenario {
         case .none: return []
         case .yearly: return [Self.yearly]
@@ -64,14 +72,22 @@ final class ScriptedStoreBackend: StoreBackend {
             try await Task.sleep(for: .seconds(600))
             return []
         case .recovers: return loadCount == 1 ? [] : [Self.yearly, Self.lifetime]
-        case .both, .pending, .cancel, .fail, .unverified, .pro, .restorable: return [Self.yearly, Self.lifetime]
+        case .both, .pending, .cancel, .fail, .unverified, .pro, .restorable, .lateReceipt: return [Self.yearly, Self.lifetime]
         }
     }
 
-    func entitlement() async -> ProEntitlement { owned }
+    func entitlement() async -> ProEntitlement {
+        guard looksUntilOwned > 0 else { return owned }
+        looksUntilOwned -= 1
+        return .none
+    }
+
+    func yearlyWillRenew() async -> Bool { renews }
 
     func purchase(_ id: StoreService.ProductID) async -> PurchaseOutcome {
         purchaseRequests.append(id)
+        // Long enough for a second tap to land while this one is open.
+        try? await Task.sleep(for: .milliseconds(30))
         switch scenario {
         case .pending: return .pending
         case .cancel: return .cancelled
@@ -79,6 +95,12 @@ final class ScriptedStoreBackend: StoreBackend {
         case .unverified: return .unverified
         default:
             owned = id == .lifetime ? .lifetime : .yearly(renewsOrEnds: Date.now.addingTimeInterval(86_400 * 365))
+            // Buying Lifetime leaves a yearly plan running, as Apple does.
+            if id == .yearly {
+                renews = true
+                usedTrial = true
+            }
+            if scenario == .lateReceipt { looksUntilOwned = 2 }
             return .success
         }
     }
@@ -99,6 +121,7 @@ final class ScriptedStoreBackend: StoreBackend {
     /// A purchase that arrives, ends or is refunded outside the paywall.
     func deliver(_ entitlement: ProEntitlement) async {
         owned = entitlement
+        if !entitlement.isActive { renews = false }
         await onChange?()
     }
 }

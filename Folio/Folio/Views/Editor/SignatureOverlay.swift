@@ -66,7 +66,7 @@ struct SignaturePlacementOverlay: View {
             Spacer()
             Text("Drag to move · Pinch to resize")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer()

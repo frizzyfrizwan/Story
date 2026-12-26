@@ -44,7 +44,7 @@ struct TextPatchSheet: View {
                 HStack(spacing: 12) {
                     Text("Size")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                     Slider(value: $fontSize, in: 6...72, step: 0.5)
                     Text("\(Int(fontSize.rounded()))")
                         .font(.subheadline.monospacedDigit())
@@ -82,7 +82,7 @@ struct TextPatchSheet: View {
                             Text("Cover the original text")
                             Text("Paints a white patch behind the new text.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(FolioTheme.quietInk)
                         }
                     }
                 }

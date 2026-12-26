@@ -80,7 +80,7 @@ struct ScanReviewView: View {
                                 Text("Recognize text")
                                 Text("Makes the PDF searchable and its text selectable.")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(FolioTheme.quietInk)
                             }
                             if !store.isPro {
                                 ProBadge()
@@ -115,7 +115,10 @@ struct ScanReviewView: View {
                 }
             }
             .interactiveDismissDisabled(isBuilding)
-            .sheet(isPresented: $showPaywall) {
+            .sheet(isPresented: $showPaywall, onDismiss: {
+                // They asked for it by turning the switch on.
+                if store.isPro { recognize = true }
+            }) {
                 PaywallView(feature: .ocrScan)
             }
             .alert("Couldn't create PDF", isPresented: Binding(
@@ -129,9 +132,6 @@ struct ScanReviewView: View {
             .onAppear {
                 recognize = store.isPro && settings.recognizeTextOnScan
                 pageSize = settings.scanPageSize
-            }
-            .onChange(of: store.isPro) { _, isPro in
-                if isPro, settings.recognizeTextOnScan { recognize = true }
             }
         }
     }

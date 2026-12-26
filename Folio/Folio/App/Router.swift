@@ -12,6 +12,8 @@ final class Router {
     var paywallFeature: ProFeature?
     var showSettings = false
     var alertMessage: String?
+    /// A protected PDF opened from another app, waiting for its password.
+    var lockedURL: URL?
     /// What to go back to once Pro is bought. It only ever opens the screen
     /// the person was heading for; nothing is filled, signed or removed.
     private var resumeAfterPurchase: (() -> Void)?
@@ -67,6 +69,11 @@ final class Router {
         do {
             let record = try await library.importFile(at: url)
             openEditor(record.id)
+        } catch LibraryStore.LibraryError.encrypted {
+            // The password is asked for on the home screen.
+            showSettings = false
+            popToLibrary()
+            lockedURL = url
         } catch {
             alertMessage = error.localizedDescription
         }

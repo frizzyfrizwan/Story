@@ -27,6 +27,18 @@ enum Fixture {
         document(texts.map { [Line(text: $0, at: CGPoint(x: 64, y: 120))] })
     }
 
+    /// Pages stored sideways and turned back, as a scanner app may leave them.
+    static func turnedToRead(_ source: PDFDocument) throws -> PDFDocument {
+        let result = PDFDocument()
+        for page in source.allPages {
+            page.rotation = 90
+            result.insert(try XCTUnwrap(PDFService.flatten(page: page)), at: result.pageCount)
+        }
+        let document = try XCTUnwrap(result.dataRepresentation().flatMap(PDFDocument.init(data:)))
+        for page in document.allPages { page.rotation = 270 }
+        return document
+    }
+
     /// A page with a drawing and no text at all, like a photo of paper.
     static func picturePage() -> PDFDocument {
         let bounds = CGRect(origin: .zero, size: PDFService.letterSize)
@@ -120,6 +132,51 @@ final class SafetyScannerTests: XCTestCase {
         XCTAssertTrue(contact.contains(.phone))
         XCTAssertTrue(report.problemPages.isEmpty)
         XCTAssertTrue(report.hidden.isEmpty)
+    }
+
+    /// Other apps type right on the line, and then the underscores can end up
+    /// between the digits.
+    func testFindsNumbersWovenIntoTheLineTheyStandOn() throws {
+        let font = UIFont.systemFont(ofSize: 11)
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: PDFService.letterSize)).pdfData { context in
+            context.beginPage()
+            ("Social Security number: ______________________" as NSString).draw(at: CGPoint(x: 64, y: 120), withAttributes: [.font: font])
+            ("123-45-6789" as NSString).draw(at: CGPoint(x: 196, y: 120), withAttributes: [.font: font])
+            ("Email: jane_doe@example.com" as NSString).draw(at: CGPoint(x: 64, y: 180), withAttributes: [.font: font])
+        }
+        let report = scanner.scan(try XCTUnwrap(PDFDocument(data: data)))
+        let number = try XCTUnwrap(report.highRisk.first, "\(report.candidates.map(\.text))")
+        XCTAssertTrue(number.text.contains("123-45-6789"), number.text)
+        XCTAssertTrue(number.bounds.intersects(CGRect(x: 196, y: 792 - 134, width: 60, height: 14)), "\(number.bounds)")
+        XCTAssertTrue(report.contact.contains { $0.text == "jane_doe@example.com" }, "An underscore that belongs there stays")
+    }
+
+    /// A drawn line right after a number, with more digits behind it.
+    func testALineBetweenTwoNumbersKeepsThemApart() {
+        let cases: [(text: String, found: [String])] = [
+            ("4111 1111 1111 1111____12/27", ["4111 1111 1111 1111"]),
+            ("123-45-6789____01/02/2026", ["123-45-6789"]),
+            ("4111 1111 1111 1111________5500 0000 0000 0004", ["4111 1111 1111 1111", "5500 0000 0000 0004"]),
+            ("4111 1111 1111 1111 ____ 12/27", ["4111 1111 1111 1111"]),
+            ("4111 1111 1111 1111 ____12/27", ["4111 1111 1111 1111"]),
+            ("4111 1111 1111 1111____ 12/27", ["4111 1111 1111 1111"]),
+            ("4111 1111 1111 1111__12/27", ["4111 1111 1111 1111"]),
+            ("123-45-6789__01/02/2026", ["123-45-6789"]),
+            ("SSN: 123-45-6789__4111 1111 1111 1111", ["123-45-6789", "4111 1111 1111 1111"]),
+            ("SSN: 123-45-6789____________", ["123-45-6789"]),
+        ]
+        // In these fonts nothing is put between the number and the line.
+        for font in ["Helvetica", "Courier", "TimesNewRomanPSMT"] {
+            for item in cases {
+                let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: PDFService.letterSize)).pdfData { context in
+                    context.beginPage()
+                    (item.text as NSString).draw(at: CGPoint(x: 64, y: 120), withAttributes: [.font: UIFont(name: font, size: 11)!])
+                }
+                let report = scanner.scan(PDFDocument(data: data)!)
+                let found = report.highRisk.filter { $0.kind == .cardNumber || $0.kind == .idNumber }.map(\.text)
+                for number in item.found { XCTAssertTrue(found.contains { $0.contains(number) }, "\(item.text) in \(font): \(found)") }
+            }
+        }
     }
 
     func testFindsValuesTypedIntoNotes() throws {

@@ -31,6 +31,8 @@ final class LibraryStore {
     }
 
     private(set) var documents: [DocumentRecord] = []
+    /// The editor that may change each open document, across windows.
+    private(set) var editors: [UUID: EditorViewModel] = [:]
 
     let rootURL: URL
     private let fileManager = FileManager.default
@@ -89,7 +91,10 @@ final class LibraryStore {
     /// The saved document, for the share review.
     func shareSource(for record: DocumentRecord) -> ShareSource {
         let url = fileURL(for: record.id)
-        return ShareSource(title: record.name, pages: nil, isSample: record.isSampleDocument) {
+        return ShareSource(
+            title: record.name, pages: nil, isSample: record.isSampleDocument,
+            documentID: record.id, hasFreeAnswers: record.holdsFreeAnswers
+        ) {
             try await Task.detached(priority: .userInitiated) {
                 do { return try Data(contentsOf: url) } catch { throw ExportProblem.cannotOpen }
             }.value
@@ -99,9 +104,10 @@ final class LibraryStore {
     // MARK: - Index
 
     private func load() {
-        guard let data = try? Data(contentsOf: indexURL),
-              let records = try? decoder.decode([DocumentRecord].self, from: data) else {
-            documents = []
+        guard let data = try? Data(contentsOf: indexURL) else { return }
+        guard let records = try? decoder.decode([DocumentRecord].self, from: data) else {
+            // Keep a list that can't be read, rather than save over it.
+            try? fileManager.moveItem(at: indexURL, to: rootURL.appendingPathComponent("library-unreadable-\(Int(Date.now.timeIntervalSince1970)).json"))
             return
         }
         documents = records
@@ -138,7 +144,18 @@ final class LibraryStore {
             data = try await Self.unlocked(data: data, password: password)
         }
         let documentName = name ?? url.lastPathComponent.asDocumentName
-        return try await add(data: data, name: documentName, isScanned: false)
+        let record = try await add(data: data, name: documentName, isScanned: false)
+        removeInboxCopy(url)
+        return record
+    }
+
+    /// iOS leaves a copy of every file opened from another app in Folio's
+    /// Inbox. Folio has its own now, and deleting that one has to be enough
+    /// to remove the document from the device.
+    private func removeInboxCopy(_ url: URL) {
+        let inbox = rootURL.deletingLastPathComponent().appendingPathComponent("Inbox", isDirectory: true)
+        guard url.deletingLastPathComponent().resolvingSymlinksInPath().path == inbox.resolvingSymlinksInPath().path else { return }
+        try? fileManager.removeItem(at: url)
     }
 
     /// Rebuilds a protected PDF without encryption after unlocking it.
@@ -216,7 +233,7 @@ final class LibraryStore {
     }
 
     private func uniqueName(for proposed: String) -> String {
-        let base = proposed.trimmed.isEmpty ? "Untitled" : proposed.trimmed
+        let base = proposed.trimmed.isEmpty ? String(localized: "Untitled") : proposed.trimmed
         let existing = Set(documents.map { $0.name.lowercased() })
         guard existing.contains(base.lowercased()) else { return base }
         var counter = 2
@@ -246,7 +263,7 @@ final class LibraryStore {
     /// Writes the edited document to disk and refreshes its metadata.
     @discardableResult
     func persist(_ document: PDFDocument, for id: UUID) async throws -> DocumentRecord {
-        guard var record = self.document(id: id) else { throw LibraryError.missing }
+        guard self.document(id: id) != nil else { throw LibraryError.missing }
         guard let data = document.dataRepresentation() else { throw LibraryError.writeFailed }
         let destination = fileURL(for: id)
         try await Task.detached(priority: .utility) {
@@ -256,6 +273,12 @@ final class LibraryStore {
         }.value
 
         let probe = try await Self.probe(data)
+        // Read again: it can have been renamed or deleted while the file was
+        // being written, and that must not be undone here.
+        guard var record = self.document(id: id) else {
+            try? fileManager.removeItem(at: destination)
+            throw LibraryError.missing
+        }
         record.modifiedAt = .now
         record.pageCount = probe.pageCount
         record.fileSize = Int64(data.count)
@@ -286,6 +309,15 @@ final class LibraryStore {
         update(record)
     }
 
+    /// Noted at once, not with the next save, so that another window can't
+    /// start a second free form in between.
+    func setFreeFillPages(_ pages: [Int], for id: UUID) {
+        guard var record = document(id: id), record.freeFillPages ?? [] != pages else { return }
+        record.freeFillPages = pages.isEmpty ? nil : pages
+        if pages.isEmpty { record.freeFormSource = nil }
+        update(record)
+    }
+
     func rename(_ id: UUID, to newName: String) {
         guard var record = document(id: id) else { return }
         let trimmedName = newName.trimmed
@@ -306,7 +338,33 @@ final class LibraryStore {
     func duplicate(_ id: UUID) async throws -> DocumentRecord {
         guard let record = document(id: id) else { throw LibraryError.missing }
         let data = try Data(contentsOf: fileURL(for: id))
-        return try await add(data: data, name: "\(record.name) copy", isScanned: record.isScanned)
+        var copy = try await add(data: data, name: String(localized: "\(record.name) copy"), isScanned: record.isScanned, isSample: record.isSampleDocument)
+        // The copy holds the same answers, so it is part of the same offer.
+        if record.holdsFreeAnswers, var twin = document(id: copy.id) {
+            twin.freeFillPages = record.freeFillPages
+            twin.freeFormSource = record.freeFormID
+            // Its original is the empty form too, not the answers.
+            if record.hasOriginalBackup {
+                do {
+                    try fileManager.copyItem(at: originalURL(for: id), to: originalURL(for: twin.id))
+                } catch {
+                    delete(twin.id)
+                    throw error
+                }
+                twin.hasOriginalBackup = true
+            }
+            update(twin)
+            copy = twin
+        }
+        return copy
+    }
+
+    // MARK: - Open editors
+
+    func openEditor(_ editor: EditorViewModel) { editors[editor.record.id] = editor }
+
+    func closeEditor(_ editor: EditorViewModel) {
+        if editors[editor.record.id] === editor { editors[editor.record.id] = nil }
     }
 
     // MARK: - Originals
@@ -333,6 +391,7 @@ final class LibraryStore {
         let data = try Data(contentsOf: originalURL(for: id))
         guard let document = PDFDocument(data: data) else { throw LibraryError.notAPDF }
         try await persist(document, for: id)
+        setFreeFillPages([], for: id)
         return document
     }
 

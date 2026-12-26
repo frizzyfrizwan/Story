@@ -81,7 +81,12 @@ enum OCRService {
             rect.origin.y += imageRect.minY
             guard rect.width > 0.5, rect.height > 0.5 else { continue }
 
-            let fontSize = max(rect.height * 0.8, 1.5)
+            // PDFKit measures the gap between two words against the font
+            // size. At the full size iOS 27 misses a third of the gaps, so
+            // the font is smaller and stretched back to the same height;
+            // blackout boxes are placed from that height.
+            let stretch: CGFloat = 4 / 3
+            let fontSize = max(rect.height * 0.8, 1.5) / stretch
             let font = UIFont(name: "Helvetica", size: fontSize) ?? UIFont.systemFont(ofSize: fontSize)
             let attributed = NSAttributedString(string: line.text, attributes: [.font: font])
             let ctLine = CTLineCreateWithAttributedString(attributed)
@@ -90,18 +95,18 @@ enum OCRService {
 
             // Stretch horizontally so the invisible glyphs sit on the printed ones.
             let horizontalScale = rect.width / naturalWidth
-            context.textMatrix = CGAffineTransform(scaleX: horizontalScale, y: -1)
-            let baseline = rect.maxY - fontSize * 0.22
-            // Word by word, each at its own place. Some PDFKit versions read
-            // an invisible space as nothing, which would turn "Hello Folio"
-            // into "HelloFolio" and break search; a real gap is always read.
+            context.textMatrix = CGAffineTransform(scaleX: horizontalScale, y: -stretch)
+            let baseline = rect.maxY - fontSize * stretch * 0.22
+            // Word by word, each at its own place, with its space: some
+            // versions read only the gap and others only the space, and
+            // "HelloFolio" can't be found by searching for "Hello Folio".
             let text = line.text as NSString
             var start = 0
             while start < text.length {
                 let space = text.rangeOfCharacter(from: .whitespaces, options: [], range: NSRange(location: start, length: text.length - start))
                 let end = space.location == NSNotFound ? text.length : space.location
                 if end > start {
-                    let word = NSAttributedString(string: text.substring(with: NSRange(location: start, length: end - start)), attributes: [.font: font])
+                    let word = NSAttributedString(string: text.substring(with: NSRange(location: start, length: min(end + 1, text.length) - start)), attributes: [.font: font])
                     let offset = CTLineGetOffsetForStringIndex(ctLine, start, nil)
                     context.textPosition = CGPoint(x: rect.minX + offset * horizontalScale, y: baseline)
                     CTLineDraw(CTLineCreateWithAttributedString(word), context)

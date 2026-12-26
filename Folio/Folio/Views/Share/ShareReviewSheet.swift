@@ -8,8 +8,10 @@ struct ShareReviewSheet: View {
     /// Called after the file was handed over, once the sheet has closed.
     var onSent: () -> Void = {}
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(StoreService.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(FirstFormOffer.self) private var offer
     @Environment(\.dismiss) private var dismiss
     @State private var showPaywall = false
     @State private var showShare = false
@@ -52,7 +54,9 @@ struct ShareReviewSheet: View {
         .sheet(isPresented: $showPaywall, onDismiss: {
             if mayRemoveAutomatically { model.build() }
         }) {
-            PaywallView(feature: .smartRedact)
+            PaywallView(feature: .smartRedact, waiting: model.chosen.count == 1
+                ? String(localized: "1 detail is chosen in this copy")
+                : String(localized: "\(model.chosen.count) details are chosen in this copy"))
         }
         .sheet(item: $drawingPage) { target in
             BlackoutEditor(model: model, startPage: target.page)
@@ -107,10 +111,15 @@ struct ShareReviewSheet: View {
             Text(title).font(.headline)
             Text(detail)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .multilineTextAlignment(.center)
-            Button("Cancel") { model.cancel() }
-                .padding(.top, 6)
+            Button("Cancel") {
+                // While checking there is nothing to go back to.
+                let leaves = model.stage == .checking
+                model.cancel()
+                if leaves { dismiss() }
+            }
+            .padding(.top, 6)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -152,7 +161,7 @@ struct ShareReviewSheet: View {
                                     Text("Page \(check.pageIndex + 1)").foregroundStyle(.primary)
                                     Text(check.problem?.message ?? "")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(FolioTheme.quietInk)
                                 }
                             } icon: {
                                 Image(systemName: "eye.trianglebadge.exclamationmark").foregroundStyle(.orange)
@@ -213,7 +222,7 @@ struct ShareReviewSheet: View {
                 // Always on screen, whatever the phone's size.
                 Text("Folio can miss things. You'll see the exact copy before you send it.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
@@ -234,6 +243,7 @@ struct ShareReviewSheet: View {
                 .accessibilityIdentifier("makeCopy")
             }
             .padding(16)
+            .barSized()
             .background(.bar)
         }
     }
@@ -246,7 +256,7 @@ struct ShareReviewSheet: View {
                     Text(report.highRisk.count == 1 ? "1 private number found" : "\(report.highRisk.count) private numbers found")
                         .font(.body.weight(.semibold))
                     Text("ID, card or account numbers that could be used by someone else.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(FolioTheme.quietInk)
                 }
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
@@ -257,10 +267,10 @@ struct ShareReviewSheet: View {
                     Text(report.problemPages.isEmpty ? "No ID, card or account numbers found" : "No ID, card or account numbers found on the pages Folio could read")
                         .font(.body.weight(.semibold))
                     Text("Folio looks for common patterns and can miss things. Look over the copy before you send it.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(FolioTheme.quietInk)
                 }
             } icon: {
-                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.secondary)
+                Image(systemName: "doc.text.magnifyingglass").foregroundStyle(FolioTheme.quietInk)
             }
         }
     }
@@ -276,7 +286,7 @@ struct ShareReviewSheet: View {
                 Text(candidate.text).lineLimit(2)
                 Text("\(candidate.kind.title) · page \(candidate.pageIndex + 1)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
             }
         }
         .accessibilityLabel("Black out \(candidate.text), \(candidate.kind.title), page \(candidate.pageIndex + 1)")
@@ -312,22 +322,25 @@ struct ShareReviewSheet: View {
                     .font(.subheadline.weight(.semibold))
                 Text("\(file.pageCount == 1 ? String(localized: "1 page") : String(localized: "\(file.pageCount) pages")) · \(file.byteCount.fileSizeString)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
                 if !file.picturePages.isEmpty {
                     Text(pictureLine(file))
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            .fixedSize(horizontal: false, vertical: true)
+            .barSized()
             FilePreview(url: file.url)
                 .accessibilityLabel("Preview of the copy")
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 10) {
-                HStack(spacing: 12) {
+                let sideBySide = !typeSize.isAccessibilitySize
+                (sideBySide ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))) {
                     Button {
                         showShare = true
                     } label: {
@@ -342,10 +355,15 @@ struct ShareReviewSheet: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                Button("Change something") { model.change() }
-                    .font(.subheadline)
+                Button { model.change() } label: {
+                    Text("Change something")
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
             }
             .padding(16)
+            .barSized()
             .background(.bar)
         }
     }
@@ -364,8 +382,15 @@ struct ShareReviewSheet: View {
     private func handOver(_ completed: Bool) {
         showShare = false
         showSave = false
-        guard completed else { return }
-        if !model.source.isSample { settings.noteFinishedExport() }
+        guard model.handOver(completed, settings: settings, offer: offer, isPro: store.isPro) else {
+            #if DEBUG
+            if !completed { TaskLog.note(.copyNotSent) }
+            #endif
+            return
+        }
+        #if DEBUG
+        TaskLog.note(.copySent)
+        #endif
         dismiss()
         onSent()
     }

@@ -70,7 +70,9 @@ struct SignaturePickerSheet: View {
                     }
                 }
             }
-            .sheet(isPresented: $showPaywall) {
+            .sheet(isPresented: $showPaywall, onDismiss: {
+                if store.isPro { showPad = true }
+            }) {
                 PaywallView(feature: .signatureVault)
             }
             .alert("Couldn't save signature", isPresented: Binding(
@@ -108,7 +110,7 @@ struct SignaturePickerSheet: View {
                     .font(.body.weight(.medium))
                 Text(signature.createdAt.relativeString)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(FolioTheme.quietInk)
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -141,13 +143,13 @@ struct SignaturePadView: View {
     @State private var method: Method = .draw
     @State private var drawing = PKDrawing()
     @State private var typed = ""
-    @State private var label = "Signature"
+    @State private var label = String(localized: "Signature")
 
     enum Method: String, CaseIterable, Identifiable {
-        case draw = "Draw"
-        case type = "Type"
+        case draw, type
 
         var id: String { rawValue }
+        var title: LocalizedStringKey { self == .draw ? "Draw" : "Type" }
     }
 
     private var canSave: Bool {
@@ -161,7 +163,7 @@ struct SignaturePadView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Picker("Method", selection: $method) {
-                    ForEach(Method.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Method.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
 
@@ -212,7 +214,7 @@ struct SignaturePadView: View {
                     Spacer()
                     Text(method == .draw ? "Sign above the line" : "Rendered in a script face")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                 }
                 Spacer()
             }
@@ -249,7 +251,9 @@ struct SignaturePadView: View {
 
     static func renderTyped(_ text: String) -> UIImage? {
         guard !text.isEmpty else { return nil }
-        let font = UIFont(name: "SnellRoundhand-Bold", size: 120) ?? UIFont.italicSystemFont(ofSize: 120)
+        // The script font has no Chinese characters, and bold print in its
+        // place looks like a heading.
+        let font = UIFont(name: text.containsChinese ? "PingFangSC-Light" : "SnellRoundhand-Bold", size: 120) ?? UIFont.italicSystemFont(ofSize: 120)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
         let measured = (text as NSString).size(withAttributes: attributes)
         let size = CGSize(width: ceil(measured.width) + 48, height: ceil(measured.height) + 48)

@@ -24,16 +24,56 @@ struct PageText {
 
     /// The text in the file itself, typed-in values and notes included when
     /// `page` has been flattened.
-    init(page: PDFPage) {
-        string = page.string ?? ""
+    ///
+    /// Something typed on a line of underscores can come back woven into it,
+    /// as "_1_2_3_-_4_5". Those underscores are left out, or a number would
+    /// go unnoticed. `keepsLines` gives the text as it is.
+    init(page: PDFPage, keepsLines: Bool = false) {
+        let raw = (page.string ?? "") as NSString
+        let kept = keepsLines ? (text: raw as String, places: Array(0..<raw.length)) : Self.withoutLines(raw)
+        string = kept.text
         rects = { range in
-            guard let selection = page.selection(for: range) else { return [] }
+            guard range.length > 0, NSMaxRange(range) <= kept.places.count else { return [] }
+            let start = kept.places[range.location], end = kept.places[NSMaxRange(range) - 1] + 1
+            guard let selection = page.selection(for: NSRange(location: start, length: end - start)) else { return [] }
             let lines = selection.selectionsByLine().map { $0.bounds(for: page) }.filter { !$0.isNull && $0.width > 0 && $0.height > 0 }
             if !lines.isEmpty { return lines }
             let whole = selection.bounds(for: page)
             return whole.isNull || whole.isEmpty ? [] : [whole]
         }
         within = { page.selection(for: $0)?.string ?? "" }
+    }
+
+    /// `text` without the underscores that draw a line, and where each of its
+    /// characters was. One inside a word, as in an email address, stays.
+    private static func withoutLines(_ text: NSString) -> (text: String, places: [Int]) {
+        let underscore: unichar = 0x5F
+        let length = text.length
+        guard text.range(of: "_").location != NSNotFound else { return (text as String, Array(0..<length)) }
+        var characters = [unichar](repeating: 0, count: length)
+        text.getCharacters(&characters, range: NSRange(location: 0, length: length))
+        // Between two numbers a drawn line is all that keeps them apart, so
+        // one underscore of it stays: "4111 1111 1111 1111____12/27".
+        var dividers = Set<Int>()
+        var index = 0
+        while index < length {
+            guard characters[index] == underscore else { index += 1; continue }
+            var end = index
+            while end < length, characters[end] == underscore { end += 1 }
+            let digits: ClosedRange<unichar> = 0x30...0x39
+            if end - index >= 3, index > 0, end < length, digits.contains(characters[index - 1]), digits.contains(characters[end]) {
+                dividers.insert(index)
+            }
+            index = end
+        }
+        let places = characters.indices.filter { index in
+            guard characters[index] == underscore, !dividers.contains(index) else { return true }
+            return ![-2, -1, 1, 2].contains { step in
+                characters.indices.contains(index + step) && characters[index + step] == underscore
+            }
+        }
+        let kept = places.map { characters[$0] }
+        return (String(utf16CodeUnits: kept, count: kept.count), places)
     }
 
     /// Text Vision read from a picture of the page.

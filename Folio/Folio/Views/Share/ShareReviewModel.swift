@@ -9,6 +9,10 @@ struct ShareSource: Identifiable {
     let pages: [Int]?
     /// Folio's practice form: every step is free on it.
     let isSample: Bool
+    /// The document this comes from, and whether these pages hold answers
+    /// added with the free first form.
+    var documentID: UUID?
+    var hasFreeAnswers = false
     /// The document as it is now. Called once, off the main thread is fine.
     let load: () async throws -> Data
 }
@@ -40,6 +44,7 @@ final class ShareReviewModel {
     var exporter = ProtectedExport()
     private var data: Data?
     private var work: Task<Void, Never>?
+    private var isHandedOver = false
 
     init(source: ShareSource) {
         self.source = source
@@ -111,9 +116,16 @@ final class ShareReviewModel {
                 return
             }
             switch result {
-            case .success(let file): stage = .ready(file)
+            case .success(let file):
+                stage = .ready(file)
+                #if DEBUG
+                TaskLog.note(.copyMade)
+                #endif
             case .failure(is CancellationError): stage = .review
             case .failure(let error):
+                #if DEBUG
+                TaskLog.note(.failed(.export))
+                #endif
                 stage = .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
             }
         }
@@ -144,6 +156,19 @@ final class ShareReviewModel {
     /// Deletes the copy waiting to be shared, if any.
     func discardFile() {
         if case .ready(let file) = stage { ShareFolder.remove(file.url) }
+    }
+
+    /// Call with what the share sheet or the file picker reported. Only a
+    /// copy that really went somewhere counts, and only once: a share sheet
+    /// can report the same file twice. Returns true when it counted.
+    func handOver(_ completed: Bool, settings: AppSettings, offer: FirstFormOffer, isPro: Bool) -> Bool {
+        guard completed, case .ready = stage, !isHandedOver else { return false }
+        isHandedOver = true
+        if !source.isSample {
+            settings.noteFinishedExport()
+            offer.noteFinished(source.documentID, hasFreeAnswers: source.hasFreeAnswers, isPro: isPro)
+        }
+        return true
     }
 
     func boxes(on page: Int) -> [CGRect] { drawn[page] ?? [] }

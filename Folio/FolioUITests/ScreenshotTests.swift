@@ -171,31 +171,26 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func test14PracticeFormIsFreeFromStartToFinish() {
-        let app = launch(["-demo", "-store-scenario", "none"])
-        let sample = app.buttons["homeSample"]
-        if sample.waitForExistence(timeout: 15) {
-            sample.tap()
-        } else {
-            // Made earlier on this simulator. The Chinese one may be there too.
-            element(labelled: "Sample rental application", in: app).tap()
-        }
+        let app = launch(["-fixture-reset", "-store-scenario", "none"])
+        XCTAssertTrue(app.buttons["homeSample"].waitForExistence(timeout: 20))
+        app.buttons["homeSample"].tap()
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         let apply = app.buttons["fillApply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 30))
         XCTAssertFalse(element(labelled: "PRO", in: app).exists, "No Pro badge on the practice form")
-        apply.tap()
+        apply.tapWhenStill()
         // Several signatures: Folio lists them and asks first.
         let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
         XCTAssertTrue(sign.waitForExistence(timeout: 5), "Folio asks before signing in more than one place")
-        sign.tap()
+        sign.tapWhenStill()
         // The confirmation is a toast that fades, so look for it first.
         let done = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'answers added' OR label CONTAINS 'answer added'")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Folio says how many answers it added")
         snapshot("14-practice-filled", app)
         XCTAssertFalse(app.navigationBars["Folio Pro"].exists, "No paywall on the practice form")
-        XCTAssertFalse(element(labelled: "14 blanks", in: app).exists, "The brief counts what's left")
+        XCTAssertTrue(element(labelled: "14 blanks", in: app).waitForNonExistence(timeout: 15), "The brief counts what's left")
     }
 
     func test15ChinesePracticeForm() {

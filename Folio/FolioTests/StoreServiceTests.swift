@@ -4,9 +4,14 @@ import XCTest
 /// Every answer the App Store can give, played back by a scripted store.
 @MainActor
 final class StoreServiceTests: XCTestCase {
-    private func service(_ scenario: ScriptedStoreBackend.Scenario, timeout: Duration = .seconds(5)) -> (StoreService, ScriptedStoreBackend) {
+    private func service(
+        _ scenario: ScriptedStoreBackend.Scenario, timeout: Duration = .seconds(5), defaults: UserDefaults? = nil
+    ) -> (StoreService, ScriptedStoreBackend) {
         let backend = ScriptedStoreBackend(scenario)
-        let store = StoreService(backend: backend, loadTimeout: timeout)
+        let store = StoreService(
+            backend: backend, loadTimeout: timeout, receiptWaits: [.milliseconds(5), .milliseconds(5)],
+            defaults: defaults ?? .fresh()
+        )
         store.debugUnlock = false
         return (store, backend)
     }
@@ -38,7 +43,8 @@ final class StoreServiceTests: XCTestCase {
         XCTAssertEqual(TrialPeriod(count: 7, unit: .day), TrialPeriod(count: 1, unit: .week))
         XCTAssertEqual(TrialPeriod(count: 7, unit: .day).text, TrialPeriod(count: 1, unit: .week).text)
         XCTAssertEqual(TrialPeriod(count: 14, unit: .day), TrialPeriod(count: 2, unit: .week))
-        XCTAssertEqual(TrialPeriod(count: 3, unit: .day).unit, .day)
+        XCTAssertEqual(TrialPeriod(count: 1, unit: .week).text, "7 days")
+        XCTAssertEqual(TrialPeriod(count: 3, unit: .day).text, "3 days")
     }
 
     func testTrialIsOnlyOfferedToThoseWhoCanStartIt() async {
@@ -104,6 +110,114 @@ final class StoreServiceTests: XCTestCase {
         XCTAssertFalse(store.hasPendingPurchase)
     }
 
+    func testAWaitingRequestIsRememberedAndNeverAskedTwice() async {
+        let defaults = UserDefaults.fresh()
+        let (store, backend) = service(.pending, defaults: defaults)
+        await store.start()
+        _ = await store.purchase(.yearly)
+        let again = await store.purchase(.lifetime)
+        XCTAssertEqual(again, .pending)
+        XCTAssertEqual(backend.purchaseRequests, [.yearly], "Tapping again sends nothing")
+
+        // Folio is closed and opened again.
+        let (reopened, reopenedBackend) = service(.pending, defaults: defaults)
+        await reopened.start()
+        XCTAssertTrue(reopened.hasPendingPurchase)
+        XCTAssertFalse(reopened.isPro)
+        await reopenedBackend.deliver(.yearly(renewsOrEnds: nil))
+        XCTAssertTrue(reopened.isPro)
+        XCTAssertFalse(reopened.hasPendingPurchase)
+        let (third, _) = service(.both, defaults: defaults)
+        XCTAssertFalse(third.hasPendingPurchase, "An approved request leaves nothing behind")
+    }
+
+    func testARequestThatWasTurnedDownCanBeMadeAgain() async throws {
+        let defaults = UserDefaults.fresh()
+        let (store, backend) = service(.pending, defaults: defaults)
+        await store.start()
+        _ = await store.purchase(.lifetime)
+        store.forgetPendingPurchase()
+        XCTAssertFalse(store.hasPendingPurchase)
+        _ = await store.purchase(.lifetime)
+        XCTAssertEqual(backend.purchaseRequests, [.lifetime, .lifetime])
+
+        let old = StoreService.PendingPurchase(product: StoreService.ProductID.yearly.rawValue, since: .now.addingTimeInterval(-25 * 3600))
+        defaults.set(try JSONEncoder().encode(old), forKey: "store.pendingPurchase")
+        let (later, _) = service(.both, defaults: defaults)
+        XCTAssertFalse(later.hasPendingPurchase, "After a day an unanswered request stops blocking the button")
+    }
+
+    func testTappingBuyManyTimesAsksOnce() async {
+        let (store, backend) = service(.both)
+        await store.start()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<8 { group.addTask { _ = await store.purchase(.yearly) } }
+        }
+        XCTAssertEqual(backend.purchaseRequests, [.yearly])
+        XCTAssertTrue(store.isPro)
+        let owned = await store.purchase(.yearly)
+        XCTAssertEqual(owned, .success)
+        XCTAssertEqual(backend.purchaseRequests, [.yearly], "A plan someone already has is never bought again")
+    }
+
+    func testAReceiptThatArrivesLateStillUnlocks() async {
+        let (store, _) = service(.lateReceipt)
+        await store.start()
+        let outcome = await store.purchase(.yearly)
+        XCTAssertEqual(outcome, .success, "Someone who paid isn't told it failed because the list trailed behind")
+        XCTAssertTrue(store.isPro)
+    }
+
+    /// Coming back from the payment sheet starts a check of its own. When that
+    /// one began before the payment and ends after it, it must not win.
+    func testAnOldCheckNeverReplacesANewerOne() async {
+        let backend = OverlappingBackend()
+        let store = StoreService(backend: backend, defaults: .fresh())
+        await store.start()
+        backend.holdsNextCheck = true
+        let old = Task { await store.becameActive() }
+        while !backend.isHolding { await Task.yield() }
+        let outcome = await store.purchase(.lifetime)
+        XCTAssertEqual(outcome, .success)
+        XCTAssertTrue(store.isPro)
+        backend.letGo()
+        await old.value
+        XCTAssertEqual(store.entitlement, .lifetime, "The check from before the payment said: nothing owned")
+    }
+
+    /// Whether the yearly plan renews is only known once it has loaded.
+    func testACancelledYearlyPlanIsNotCalledStillOn() async {
+        let backend = OverlappingBackend()
+        backend.owned = .lifetime
+        backend.renewsOnceLoaded = false
+        let store = StoreService(backend: backend, defaults: .fresh())
+        await store.start()
+        XCTAssertEqual(store.entitlement, .lifetime)
+        XCTAssertFalse(store.yearlyWillRenew)
+    }
+
+    func testLifetimeOnTopOfYearlySaysTheYearlyPlanIsStillOn() async {
+        let (store, backend) = service(.pro)
+        await store.start()
+        XCTAssertTrue(store.yearlyWillRenew)
+        let outcome = await store.purchase(.lifetime)
+        XCTAssertEqual(outcome, .success)
+        XCTAssertEqual(store.entitlement, .lifetime)
+        XCTAssertTrue(store.yearlyWillRenew, "Lifetime never cancels the subscription, so Folio has to say so")
+        XCTAssertEqual(backend.purchaseRequests, [.lifetime])
+    }
+
+    func testAUsedTrialIsNotPromisedAgainWhenPricesAreAskedForAgain() async {
+        let (store, backend) = service(.both)
+        await store.start()
+        XCTAssertNotNil(store.plan(.yearly)?.trial)
+        _ = await store.purchase(.yearly)
+        await backend.deliver(.expired)
+        await store.loadPlans()
+        XCTAssertNil(store.plan(.yearly)?.trial)
+        XCTAssertEqual(store.plans.count, 2)
+    }
+
     func testRefundAndExpiryLockProAgain() async {
         for ending in [ProEntitlement.refunded, .expired] {
             let (store, backend) = service(.pro)
@@ -149,4 +263,44 @@ final class StoreServiceTests: XCTestCase {
         router.paywallClosed(store: declined)
         XCTAssertEqual(resumed, 1)
     }
+}
+
+/// A store whose checks can be held back, to let them overlap.
+@MainActor
+private final class OverlappingBackend: StoreBackend {
+    var owned: ProEntitlement = .none
+    var renewsOnceLoaded = true
+    var holdsNextCheck = false
+    var isHolding: Bool { held != nil }
+    private var held: CheckedContinuation<Void, Never>?
+    private var hasLoaded = false
+
+    func letGo() {
+        held?.resume()
+        held = nil
+    }
+
+    func loadPlans() async throws -> [ProPlan] {
+        hasLoaded = true
+        return [ProPlan(id: .lifetime, displayPrice: "$29.99", trial: nil)]
+    }
+
+    func entitlement() async -> ProEntitlement {
+        let answer = owned
+        if holdsNextCheck {
+            holdsNextCheck = false
+            await withCheckedContinuation { held = $0 }
+        }
+        return answer
+    }
+
+    func yearlyWillRenew() async -> Bool { hasLoaded ? renewsOnceLoaded : true }
+
+    func purchase(_ id: StoreService.ProductID) async -> PurchaseOutcome {
+        owned = .lifetime
+        return .success
+    }
+
+    func syncPurchases() async throws {}
+    func observeChanges(_ onChange: @escaping @MainActor () async -> Void) {}
 }

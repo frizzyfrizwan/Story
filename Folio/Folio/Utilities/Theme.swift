@@ -12,6 +12,9 @@ enum FolioTheme {
     static var subtle: Color { Color(uiColor: .tertiarySystemFill) }
     static var ink: Color { Color.primary }
     static var pro: Color { Color(red: 0.98, green: 0.62, blue: 0.14) }
+    /// Quieter than body text and still easy to read. The system's secondary
+    /// grey is too faint for small print that people need.
+    static var quietInk: Color { Color.primary.opacity(0.66) }
     /// The Pro accent dark enough to read as text or a thin symbol.
     static var proInk: Color {
         Color(uiColor: UIColor { traits in
@@ -40,6 +43,14 @@ struct FloatingSurface: ViewModifier {
 extension View {
     func floatingSurface(radius: CGFloat = FolioTheme.dockRadius) -> some View {
         modifier(FloatingSurface(radius: radius))
+    }
+}
+
+extension View {
+    /// For bars that stay on screen. Their text stops growing at a size that
+    /// leaves room for what they are about.
+    func barSized() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
@@ -72,7 +83,7 @@ struct ToastView: View {
         .padding(.vertical, 12)
         .floatingSurface(radius: 16)
         .padding(.horizontal, 20)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(.panel(from: .top))
     }
 
     private var symbol: String {
@@ -152,4 +163,20 @@ enum FolioLinks {
     static let support = URL(string: "https://frizzyfrizwan.github.io/Story/folio/")!
     /// Apple's standard licensed application end user license agreement.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+}
+
+// MARK: - Reduce Motion
+
+extension AnyTransition {
+    /// Slides in, or only fades when the person has asked for less motion.
+    static func panel(from edge: Edge) -> AnyTransition {
+        UIAccessibility.isReduceMotionEnabled ? .opacity : .move(edge: edge).combined(with: .opacity)
+    }
+}
+
+extension Optional where Wrapped == Animation {
+    /// No animation at all when the person has asked for less motion.
+    static func unlessReduced(_ animation: Animation) -> Animation? {
+        UIAccessibility.isReduceMotionEnabled ? nil : animation
+    }
 }

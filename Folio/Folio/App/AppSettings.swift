@@ -3,7 +3,7 @@ import Foundation
 /// Lightweight user preferences backed by UserDefaults.
 @MainActor @Observable
 final class AppSettings {
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private enum Key {
         static let drawWithFinger = "settings.drawWithFinger"
@@ -64,7 +64,8 @@ final class AppSettings {
         defaults.set(now, forKey: Key.reviewAskedAt)
     }
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         drawWithFinger = defaults.object(forKey: Key.drawWithFinger) as? Bool ?? true
         scanPageSize = ScanPageSize(rawValue: defaults.string(forKey: Key.scanPageSize) ?? "") ?? .auto
         recognizeTextOnScan = defaults.object(forKey: Key.recognizeTextOnScan) as? Bool ?? true

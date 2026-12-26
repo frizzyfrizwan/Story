@@ -10,6 +10,8 @@ struct BriefCard: View {
     var onDismiss: () -> Void
 
     @State private var isExpanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
 
     /// "5 blanks · sign on page 3"
     private var shortLine: String {
@@ -24,40 +26,45 @@ struct BriefCard: View {
         return parts.joined(separator: " · ")
     }
 
+    /// A small pill, with a full 44-point area to tap.
+    private var fillButton: some View {
+        Button(action: onFill) {
+            Text("Fill")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .frame(maxWidth: isLarge ? .infinity : nil)
+                .background(Capsule().fill(Color.accentColor))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Fill it for me")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: brief.usedOnDeviceModel ? "sparkles" : "doc.text.magnifyingglass")
-                    .foregroundStyle(Color.accentColor)
+                if !isLarge {
+                    Image(systemName: brief.usedOnDeviceModel ? "sparkles" : "doc.text.magnifyingglass")
+                        .foregroundStyle(Color.accentColor)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(brief.headline)
                         .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                        .lineLimit(isLarge ? 2 : 1)
                     if !isExpanded, !shortLine.isEmpty {
                         Text(shortLine)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .foregroundStyle(FolioTheme.quietInk)
+                            .lineLimit(isLarge ? 2 : 1)
                     }
                 }
                 Spacer(minLength: 4)
-                if !isExpanded, brief.blankCount > 0 {
-                    // A small pill, with a full 44-point area to tap.
-                    Button(action: onFill) {
-                        Text("Fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .background(Capsule().fill(Color.accentColor))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Fill it for me")
-                }
+                if !isExpanded, brief.blankCount > 0, !isLarge { fillButton }
                 Button {
-                    withAnimation(.snappy(duration: 0.2)) { isExpanded.toggle() }
+                    withAnimation(.unlessReduced(.snappy(duration: 0.2))) { isExpanded.toggle() }
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.footnote.weight(.semibold))
@@ -65,7 +72,7 @@ struct BriefCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .accessibilityLabel(isExpanded ? "Show less" : "Show more")
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
@@ -74,15 +81,18 @@ struct BriefCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .accessibilityLabel("Hide summary")
             }
+
+            // The button gets its own row when the text is large.
+            if !isExpanded, brief.blankCount > 0, isLarge { fillButton }
 
             if isExpanded {
                 if !brief.summary.isEmpty {
                     Text(brief.summary)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(FolioTheme.quietInk)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(brief.dueItems) { item in
@@ -107,7 +117,8 @@ struct BriefCard: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, isExpanded ? 10 : 2)
+        .padding(.vertical, isExpanded || isLarge ? 10 : 2)
+        .barSized()
         .floatingSurface(radius: 18)
         .padding(.horizontal, 12)
         .padding(.top, 6)
@@ -125,7 +136,7 @@ struct BriefCard: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FolioTheme.quietInk)
                 .frame(width: 18)
             Text(text)
                 .font(.footnote)

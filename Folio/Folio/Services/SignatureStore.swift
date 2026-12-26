@@ -6,7 +6,7 @@ final class SignatureStore {
     enum SignatureError: LocalizedError {
         case encodingFailed
 
-        var errorDescription: String? { "The signature couldn't be saved." }
+        var errorDescription: String? { String(localized: "The signature couldn't be saved.") }
     }
 
     /// Free users keep one signature; Pro keeps the vault.
@@ -52,7 +52,7 @@ final class SignatureStore {
     @discardableResult
     func add(image: UIImage, label: String) throws -> Signature {
         guard let data = image.pngData() else { throw SignatureError.encodingFailed }
-        let signature = Signature(label: label.trimmed.isEmpty ? "Signature" : label.trimmed)
+        let signature = Signature(label: label.trimmed.isEmpty ? String(localized: "Signature") : label.trimmed)
         try data.write(to: directory.appendingPathComponent(signature.fileName), options: .atomic)
         cache[signature.id] = image
         signatures.insert(signature, at: 0)

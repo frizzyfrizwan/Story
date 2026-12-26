@@ -96,16 +96,40 @@ final class EditorViewModel {
     weak var pdfView: PDFView?
     private var saveTask: Task<Void, Never>?
     private(set) var hasUnsavedChanges = false
+    /// Off screen and writing its last changes.
+    var isClosing = false
     private(set) var isSaving = false
     /// Notes are lifted off a page for a moment while it is redrawn. Saving
     /// then would write the document without them.
     private var isRedrawing = false
+    /// Another window has the document now, so nothing here is written again.
+    private(set) var isRetired = false
+    private var couldNotSave = false
+
+    /// Pages holding answers from the free first form. The marks sit on the
+    /// pages themselves, so moving, turning or redrawing one keeps its mark.
+    private var freeFilled: Set<PDFPage> = []
 
     init(record: DocumentRecord, document: PDFDocument, library: LibraryStore) {
         self.record = record
         self.document = document
         self.library = library
         self.pageCount = document.pageCount
+        freeFilled = Set((record.freeFillPages ?? []).compactMap(document.page))
+    }
+
+    private var freeFillPages: [Int] {
+        guard !freeFilled.isEmpty else { return [] }
+        return document.allPages.enumerated().filter { freeFilled.contains($0.element) }.map(\.offset)
+    }
+
+    /// The library hears about it straight away: the free form is whichever
+    /// document holds these answers right now.
+    private func noteFreeFillPages() {
+        let pages = freeFillPages
+        guard record.freeFillPages ?? [] != pages else { return }
+        library.setFreeFillPages(pages, for: record.id)
+        if let fresh = library.document(id: record.id) { record = fresh }
     }
 
     func attach(pdfView: PDFView) {
@@ -229,13 +253,21 @@ final class EditorViewModel {
         pageCount = document.pageCount
         thumbnailCache.removeAllObjects()
         hasUnsavedChanges = true
+        noteFreeFillPages()
         if structural {
             pdfView?.layoutDocumentView()
         }
         scheduleSave()
     }
 
-    /// Runs a structural change while keeping the reader roughly where it was.
+    private static func scrollView(in view: UIView) -> UIScrollView? {
+        for child in view.subviews {
+            if let scroll = child as? UIScrollView ?? scrollView(in: child) { return scroll }
+        }
+        return nil
+    }
+
+    /// Runs a structural change while keeping the reader where it was.
     private func withPreservedPosition(_ body: () -> Void) {
         guard let pdfView else {
             body()
@@ -243,8 +275,17 @@ final class EditorViewModel {
         }
         let pageIndex = pdfView.currentPage.map { document.index(for: $0) } ?? currentPageIndex
         let point = pdfView.currentDestination?.point
+        let scroll = Self.scrollView(in: pdfView)
+        let offset = scroll?.contentOffset, scale = pdfView.scaleFactor, count = document.pageCount
         body()
         pdfView.layoutDocumentView()
+        // Pages redrawn in place: put the view back exactly. Asking PDFKit to
+        // go to a point lands a little off, on iPad even on the next page.
+        if document.pageCount == count, let scroll, let offset {
+            if pdfView.scaleFactor != scale { pdfView.scaleFactor = scale }
+            scroll.contentOffset = offset
+            return
+        }
         let clamped = min(max(0, pageIndex), max(0, document.pageCount - 1))
         guard let page = document.page(at: clamped) else { return }
         if let point {
@@ -587,7 +628,7 @@ final class EditorViewModel {
         let pages = sorted.compactMap { document.page(at: $0) }
         guard !pages.isEmpty else { return }
         guard pages.count < document.pageCount else {
-            toast = .info("A document needs at least one page.")
+            toast = .info(String(localized: "A document needs at least one page."))
             return
         }
         perform(pages.count == 1 ? String(localized: "Delete page") : String(localized: "Delete pages"), structural: true, redo: { [self] in
@@ -599,6 +640,7 @@ final class EditorViewModel {
 
     func duplicate(page index: Int) {
         guard let page = document.page(at: index), let copy = page.copy() as? PDFPage else { return }
+        if freeFilled.contains(page) { freeFilled.insert(copy) }
         insert(pages: [copy], at: index + 1, name: String(localized: "Duplicate page"))
     }
 
@@ -652,7 +694,11 @@ final class EditorViewModel {
         } else {
             title = record.name
         }
-        return ShareSource(title: title, pages: sorted, isSample: record.isSampleDocument) { [weak self] in
+        let free = freeFillPages
+        return ShareSource(
+            title: title, pages: sorted, isSample: record.isSampleDocument, documentID: record.id,
+            hasFreeAnswers: sorted.map { !Set($0).isDisjoint(with: free) } ?? !free.isEmpty
+        ) { [weak self] in
             guard let self else { throw ExportProblem.cannotOpen }
             await self.saveNow()
             guard let data = self.snapshot() else { throw ExportProblem.cannotOpen }
@@ -665,7 +711,7 @@ final class EditorViewModel {
 
     /// The working file with its edits, notes and everything under them.
     func exportEditableOriginal() async {
-        await saveNow()
+        await saveEverything()
         do {
             exportItem = ShareItem(url: try library.shareableURL(for: record), title: record.name)
         } catch {
@@ -691,7 +737,7 @@ final class EditorViewModel {
             }
             insert(document: scanned, at: index ?? (currentPageIndex + 1), name: String(localized: "Add pages"))
             endSample()
-            toast = .success(scanned.pageCount == 1 ? "1 page added" : "\(scanned.pageCount) pages added")
+            toast = .success(scanned.pageCount == 1 ? String(localized: "1 page added") : String(localized: "\(scanned.pageCount) pages added"))
             Haptics.success()
         } catch {
             toast = .error(error.localizedDescription)
@@ -703,7 +749,7 @@ final class EditorViewModel {
             let other = try library.loadExternalPDF(at: url)
             insert(document: other, at: index ?? (currentPageIndex + 1), name: String(localized: "Merge"))
             endSample()
-            toast = .success(other.pageCount == 1 ? "1 page merged" : "\(other.pageCount) pages merged")
+            toast = .success(other.pageCount == 1 ? String(localized: "1 page merged") : String(localized: "\(other.pageCount) pages merged"))
             Haptics.success()
         } catch {
             toast = .error(error.localizedDescription)
@@ -833,6 +879,7 @@ final class EditorViewModel {
     }
 
     private func performSwaps(_ swaps: [PageSwap], name: String) {
+        for swap in swaps where freeFilled.contains(swap.old) { freeFilled.insert(swap.new) }
         perform(name, structural: true, redo: { [self] in
             withPreservedPosition {
                 for swap in swaps {
@@ -872,6 +919,8 @@ final class EditorViewModel {
     struct FormScan {
         var spots: [FormFieldSpot] = []
         var unreadPages: [Int] = []
+        /// What was read from pages that are only a picture.
+        var readText: [Int: String] = [:]
     }
 
     enum FillFocus: Equatable {
@@ -901,14 +950,17 @@ final class EditorViewModel {
         var scan = await Task.detached(priority: .userInitiated) { () -> FormScan in
             guard let copy = PDFDocument(data: data) else { return FormScan() }
             var unread: [Int] = []
+            var read: [Int: String] = [:]
             let spots = FormDetector.detect(in: copy) { index, page in
                 guard let image = reader.render(page, 2), let lines = try? reader.recognize(image) else {
                     unread.append(index)
                     return []
                 }
-                return FormDetector.ocrLines(lines.map(\.recognized), pageBounds: PageGeometry(page: page).displayBounds)
+                let bounds = PageGeometry(page: page).displayBounds
+                read[index] = PageText(lines: lines, size: bounds.size).string
+                return FormDetector.ocrLines(lines, pageBounds: bounds)
             }
-            return FormScan(spots: spots, unreadPages: unread)
+            return FormScan(spots: spots, unreadPages: unread, readText: read)
         }.value
         // The form fields found belong to the copy. Point at the same ones in
         // the open document.
@@ -945,9 +997,10 @@ final class EditorViewModel {
     }
 
     /// Types the values, places signature and initials, all as one undoable
-    /// step. Returns how many blanks were filled.
+    /// step. Returns how many blanks were filled. `asFreeForm` marks the pages
+    /// as filled with the free first form.
     @discardableResult
-    func applyFill(_ items: [FillItem], signature: UIImage?, initials: UIImage?) -> Int {
+    func applyFill(_ items: [FillItem], signature: UIImage?, initials: UIImage?, asFreeForm: Bool = false) -> Int {
         let chosen = items.filter { $0.isOn && ($0.spot.field.isMark || !$0.value.trimmed.isEmpty) }
         guard !chosen.isEmpty else { return 0 }
 
@@ -991,7 +1044,14 @@ final class EditorViewModel {
         guard filled > 0 else { return 0 }
 
         let structural = plans.contains { $0.newPage != nil }
+        // A redrawn page carries its own mark for good. A page that is typed
+        // on in place gets one, and loses it again if this is undone.
+        for plan in plans {
+            if let newPage = plan.newPage, asFreeForm || freeFilled.contains(plan.oldPage) { freeFilled.insert(newPage) }
+        }
+        let marks = asFreeForm ? plans.filter { $0.newPage == nil && !freeFilled.contains($0.oldPage) }.map(\.oldPage) : []
         perform(String(localized: "Fill form"), structural: structural, redo: { [self] in
+            freeFilled.formUnion(marks)
             let apply = {
                 for plan in plans {
                     if let newPage = plan.newPage {
@@ -1010,6 +1070,7 @@ final class EditorViewModel {
             }
             if structural { withPreservedPosition(apply) } else { apply() }
         }, undo: { [self] in
+            freeFilled.subtract(marks)
             let revert = {
                 for plan in plans.reversed() {
                     let target = plan.newPage ?? plan.oldPage
@@ -1043,9 +1104,11 @@ final class EditorViewModel {
         guard brief == nil, briefTask == nil else { return }
         briefTask = Task { [weak self] in
             guard let self else { return }
-            let spots = await self.detectFormFields()
-            let document = self.document
-            let result = await DocumentBriefer.brief(for: document, spots: spots)
+            let scan = await self.scanForm()
+            // Read away from the screen, so from a copy: the open document can
+            // be edited meanwhile.
+            let document = self.snapshot().flatMap(PDFDocument.init(data:)) ?? self.document
+            let result = await DocumentBriefer.brief(for: document, spots: scan.spots, readText: scan.readText)
             guard !Task.isCancelled else { return }
             self.brief = result
             self.noteUnfinishedBlanks(result.blankCount)
@@ -1276,6 +1339,12 @@ final class EditorViewModel {
         saveTask?.cancel()
         saveTask = nil
         guard hasUnsavedChanges, !isSaving else { return }
+        // Another window has this document now. Work that was still running
+        // here must not be written over what was done there.
+        guard !isRetired, library.editors[record.id].map({ $0 === self }) ?? true else {
+            hasUnsavedChanges = false
+            return
+        }
         guard !isRedrawing else {
             scheduleSave()
             return
@@ -1284,11 +1353,43 @@ final class EditorViewModel {
         hasUnsavedChanges = false
         do {
             record = try await library.persist(document, for: record.id)
+            couldNotSave = false
         } catch {
+            isSaving = false
+            couldNotSave = true
             hasUnsavedChanges = true
             toast = .error(String(localized: "Couldn't save: \(error.localizedDescription)"))
+            return
         }
         isSaving = false
+        // Something changed while the file was being written.
+        if hasUnsavedChanges { scheduleSave() }
+    }
+
+    /// Waits until nothing is left to write.
+    func saveEverything() async {
+        var failures = 0
+        while hasUnsavedChanges || isSaving, failures < 3, !Task.isCancelled {
+            // A save under way always ends, however large the file.
+            if !isSaving, !isRedrawing {
+                await saveNow()
+                if couldNotSave { failures += 1 }
+            }
+            if hasUnsavedChanges || isSaving { try? await Task.sleep(for: .milliseconds(50)) }
+        }
+    }
+
+    /// Finishes what is under way here, then writes everything. False when it
+    /// couldn't be saved.
+    func handOver() async -> Bool {
+        while isBusy, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        await saveEverything()
+        return !isBusy && !hasUnsavedChanges && !isSaving
+    }
+
+    func retire() {
+        saveTask?.cancel()
+        isRetired = true
     }
 
     func rename(to newName: String) {
@@ -1299,12 +1400,19 @@ final class EditorViewModel {
     func revertToOriginal() async {
         beginBusy(String(localized: "Restoring original…"), progress: nil)
         defer { endBusy() }
+        // A save that is under way, or waiting, would put the edits back.
+        while isSaving { try? await Task.sleep(for: .milliseconds(50)) }
+        saveTask?.cancel()
+        let hadChanges = hasUnsavedChanges
+        hasUnsavedChanges = false
         do {
             let restored = try await library.revertToOriginal(record.id)
             document = restored
             pdfView?.document = restored
             undoStack.removeAll()
             redoStack.removeAll()
+            freeFilled.removeAll()
+            formCache = nil
             thumbnailCache.removeAllObjects()
             pageCount = restored.pageCount
             contentVersion += 1
@@ -1313,6 +1421,10 @@ final class EditorViewModel {
             toast = .success(String(localized: "Original restored"))
             Haptics.success()
         } catch {
+            if hadChanges {
+                hasUnsavedChanges = true
+                scheduleSave()
+            }
             toast = .error(error.localizedDescription)
         }
     }
