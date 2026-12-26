@@ -39,9 +39,9 @@ final class FirstFormUITests: XCTestCase {
     private func addAnswers(_ app: XCUIApplication) {
         let apply = app.buttons["fillApply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 30))
-        apply.tap()
+        apply.tapWhenStill()
         let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
-        if sign.waitForExistence(timeout: 4) { sign.tap() }
+        if sign.waitForExistence(timeout: 4) { sign.tapWhenStill() }
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
     }
 
@@ -89,7 +89,7 @@ final class FirstFormUITests: XCTestCase {
         // The practice form, start to finish.
         app.buttons["homeSample"].tap()
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
         XCTAssertFalse(app.staticTexts["fillOffer"].exists, "Practice is separate from the free form")
         addAnswers(app)
@@ -101,7 +101,7 @@ final class FirstFormUITests: XCTestCase {
         app = launch(["-fixture-details", "-fixture-import", "Rental application"])
         XCTAssertTrue(text("Rental application", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 30))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["fillOffer"].label, "Your first form is free. No trial or payment details.")
         XCTAssertFalse(text("PRO", in: app).exists)
@@ -132,9 +132,9 @@ final class FirstFormUITests: XCTestCase {
         // The next real form: everything is shown, and Pro is offered.
         app = launch(["-fixture-import", "Lease renewal"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
-        app.buttons["fillApply"].tap()
+        app.buttons["fillApply"].tapWhenStill()
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
         XCTAssertTrue(text("Fill your next form", in: app).exists)
         XCTAssertTrue(text("answers are ready for this form", in: app).exists)
@@ -151,15 +151,15 @@ final class FirstFormUITests: XCTestCase {
         app.buttons["Read"].tap()
 
         // Yes please: back to the answers, and signing is asked about first.
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
-        app.buttons["fillApply"].tap()
+        app.buttons["fillApply"].tapWhenStill()
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
-        app.buttons["paywallBuy"].tap()
+        app.buttons["paywallBuy"].tapWhenStill()
         let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
         XCTAssertTrue(sign.waitForExistence(timeout: 15), "Buying never signs by itself")
         snapshot("25-bought-and-asked", app)
-        sign.tap()
+        sign.tapWhenStill()
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
     }
 
@@ -168,10 +168,10 @@ final class FirstFormUITests: XCTestCase {
     func testOneSignatureIsAskedAboutToo() {
         let app = launch(["-fixture-reset", "-fixture-details", "-fixture-import", "Rental application", "-fixture-paper"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 60))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         let apply = app.buttons["fillApply"], question = app.staticTexts["Sign here?"].firstMatch
         XCTAssertTrue(apply.waitForExistence(timeout: 60))
-        apply.tap()
+        apply.tapWhenStill()
         XCTAssertTrue(question.waitForExistence(timeout: 10), "Folio never signs without asking")
         snapshot("27-one-signature", app)
         // Newer systems show the question beside the button, without Cancel.
@@ -186,9 +186,9 @@ final class FirstFormUITests: XCTestCase {
         }
         XCTAssertTrue(question.waitForNonExistence(timeout: 10))
         XCTAssertTrue(apply.waitForExistence(timeout: 5), "Still on the answers, with nothing added")
-        apply.tap()
+        apply.tapWhenStill()
         XCTAssertTrue(question.waitForExistence(timeout: 10))
-        app.buttons.matching(NSPredicate(format: "label == 'Sign'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        app.buttons.matching(NSPredicate(format: "label == 'Sign'")).allElementsBoundByIndex.first { $0.isHittable }?.tapWhenStill()
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
     }
 
@@ -197,7 +197,7 @@ final class FirstFormUITests: XCTestCase {
     func testTheFreeFormCanMoveOnceAndThenSaysWhatToDo() {
         var app = launch(["-fixture-reset", "-fixture-details", "-fixture-import", "Rental application"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         addAnswers(app)
         // The answers are on disk a moment later.
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 4))
@@ -205,17 +205,17 @@ final class FirstFormUITests: XCTestCase {
 
         app = launch(["-fixture-import", "Lease renewal"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
         XCTAssertEqual(app.staticTexts["fillOffer"].label, "Your free form was started on “Rental application”.")
-        app.buttons["fillApply"].tap()
+        app.buttons["fillApply"].tapWhenStill()
         let move = app.buttons["Use it here"].firstMatch
         XCTAssertTrue(move.waitForExistence(timeout: 10))
         snapshot("28-move-the-free-form", app)
-        move.tap()
+        move.tapWhenStill()
         let sign = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sign in '")).firstMatch
         XCTAssertTrue(sign.waitForExistence(timeout: 10), "Moving the offer doesn't skip the question about signing")
-        sign.tap()
+        sign.tapWhenStill()
         XCTAssertTrue(text("added", in: app).waitForExistence(timeout: 15))
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 4))
         app.terminate()
@@ -228,11 +228,11 @@ final class FirstFormUITests: XCTestCase {
 
         app = launch(["-fixture-import", "Parking permit"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["fillOffer"].label.contains("Restore the original of one"))
         snapshot("29-free-form-on-two", app)
-        app.buttons["fillApply"].tap()
+        app.buttons["fillApply"].tapWhenStill()
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 15))
     }
 
@@ -240,8 +240,25 @@ final class FirstFormUITests: XCTestCase {
     func testAFormCanBeFilledWithoutSavingAnyDetails() {
         let app = launch(["-fixture-reset", "-fixture-import", "Rental application"])
         XCTAssertTrue(app.buttons["Fill it for me"].waitForExistence(timeout: 40))
-        app.buttons["Fill it for me"].tap()
+        app.buttons["Fill it for me"].tapWhenStill()
         XCTAssertTrue(app.staticTexts["fillOffer"].waitForExistence(timeout: 30))
         snapshot("26-no-details-yet", app)
+    }
+}
+
+extension XCUIElement {
+    /// One tap, once the element has stopped moving. iOS ignores a tap on a
+    /// bar or a question that is still sliding in, and a slow machine takes
+    /// seconds over that.
+    func tapWhenStill(timeout: TimeInterval = 15) {
+        let end = Date(timeIntervalSinceNow: timeout)
+        var last = CGRect.null
+        while Date() < end {
+            let now = exists ? frame : .null
+            if !now.isNull, now == last, isHittable { break }
+            last = now
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5))
+        }
+        tap()
     }
 }
