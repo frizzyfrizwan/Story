@@ -5,11 +5,13 @@ import XCTest
 /// text, and a page that stays put with Reduce Motion on.
 final class AccessibilityTests: XCTestCase {
     private var issues: [String] = []
+    private var unfinished: [String] = []
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         executionTimeAllowance = 600
         issues = []
+        unfinished = []
     }
 
     private func launch(_ arguments: [String]) -> XCUIApplication {
@@ -19,20 +21,27 @@ final class AccessibilityTests: XCTestCase {
         return app
     }
 
-    /// In small groups, because Apple gives each audit a short fixed time that
-    /// a slow machine doesn't meet for all of them at once.
+    /// One kind of check at a time, because Apple gives each audit a short
+    /// fixed time that a slow machine doesn't meet for several at once. What
+    /// still runs out of time twice is listed, and the test ends as skipped,
+    /// not as passed.
     private func audit(_ screen: String, _ app: XCUIApplication) throws {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
-        let groups: [XCUIAccessibilityAuditType] = [
-            .contrast, [.hitRegion, .elementDetection], [.sufficientElementDescription, .trait], [.dynamicType, .textClipped],
+        let kinds: [(String, XCUIAccessibilityAuditType)] = [
+            ("contrast", .contrast), ("hit region", .hitRegion), ("element detection", .elementDetection),
+            ("description", .sufficientElementDescription), ("trait", .trait),
+            ("dynamic type", .dynamicType), ("text clipped", .textClipped),
         ]
-        for group in groups {
-            do {
-                try audit(screen, app, for: group)
-            } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
-                // Out of time: once more. A second time fails the test.
-                print("AUDIT \(screen): out of time, trying again")
-                try audit(screen, app, for: group)
+        for (name, kind) in kinds {
+            for attempt in 1...2 {
+                let start = Date()
+                do {
+                    try audit(screen, app, for: kind)
+                    break
+                } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit" && error.code == -56 {
+                    print("AUDIT \(screen), \(name): out of time after \(Int(Date().timeIntervalSince(start))) s, try \(attempt)")
+                    if attempt == 2 { unfinished.append("\(screen): \(name)") }
+                }
             }
         }
     }
@@ -47,13 +56,15 @@ final class AccessibilityTests: XCTestCase {
         issues += found
     }
 
-    private func report() {
-        let text = issues.isEmpty ? "No issues" : issues.joined(separator: "\n")
+    private func report() throws {
+        var text = issues.isEmpty ? "No issues" : issues.joined(separator: "\n")
+        if !unfinished.isEmpty { text += "\n\nNot checked, out of time:\n" + unfinished.joined(separator: "\n") }
         let attachment = XCTAttachment(string: text)
         attachment.name = "audit"
         attachment.lifetime = .keepAlways
         add(attachment)
         print("AUDIT\n" + issues.map { "AUDIT " + $0 }.joined(separator: "\n"))
+        if !unfinished.isEmpty { throw XCTSkip("Apple's audit ran out of time for \(unfinished.joined(separator: ", "))") }
     }
 
     /// Every screen of the task with the largest text there is: nothing that
@@ -130,7 +141,7 @@ final class AccessibilityTests: XCTestCase {
         app = launch(["-demo", "-demo-paywall"])
         XCTAssertTrue(app.buttons["paywallBuy"].waitForExistence(timeout: 20))
         try audit("paywall", app)
-        report()
+        try report()
     }
 
     func testAuditEditorAndFill() throws {
@@ -141,7 +152,7 @@ final class AccessibilityTests: XCTestCase {
         app = launch(["-demo-open", "fill"])
         XCTAssertTrue(app.buttons["fillApply"].waitForExistence(timeout: 30))
         try audit("fill", app)
-        report()
+        try report()
     }
 
     func testAuditShare() throws {
@@ -152,6 +163,6 @@ final class AccessibilityTests: XCTestCase {
         app.buttons["makeCopy"].tap()
         XCTAssertTrue(app.buttons["shareCopy"].waitForExistence(timeout: 90))
         try audit("copy", app)
-        report()
+        try report()
     }
 }

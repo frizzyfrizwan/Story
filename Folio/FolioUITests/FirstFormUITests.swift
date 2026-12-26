@@ -59,9 +59,10 @@ final class FirstFormUITests: XCTestCase {
     }
 
     private func saveToFiles(_ app: XCUIApplication, cancel: Bool) {
-        app.buttons["Save to Files"].tap()
+        app.buttons["Save to Files"].tapWhenStill()
+        // Apple shows Save only once it has read the folder.
         let save = app.buttons["Save"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 20), "Apple's save screen")
+        XCTAssertTrue(save.waitForExistence(timeout: 90), "Apple's save screen")
         if cancel {
             // iOS 17 opens Apple's screen inside a folder, without Cancel.
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap() } else { app.swipeDown(velocity: .fast) }
